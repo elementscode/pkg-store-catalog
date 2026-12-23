@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* The grid of variants and the photos take the whole width of the card.
      The specs take more than a column of fields, for two inputs and three

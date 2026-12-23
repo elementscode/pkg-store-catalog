@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* A product in a grid: its photo, its title, its price and its colors. */
   .store-catalog-card {

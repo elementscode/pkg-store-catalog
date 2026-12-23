@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* Two cards across on a phone, three on a tablet, four on a desktop. */
   .store-catalog-grid {

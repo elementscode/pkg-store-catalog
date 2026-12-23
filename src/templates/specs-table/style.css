@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* The facts of a product, one to a line, with a hairline between lines. */
   .store-catalog-specs {

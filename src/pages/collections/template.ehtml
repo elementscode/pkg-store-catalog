@@ -342,7 +342,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
   <div class="store-catalog-collections stack is-xl">
     <PageHeader
       label="Catalog"
-      title="Collections"
+      title={data.title}
       description="Groups of products, each with a page of its own in the store."
       backHref={data.path}
       backText="Products"

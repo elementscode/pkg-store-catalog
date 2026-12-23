@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* The list beside the editor where there is room, above it on a phone. */
   .store-catalog-collections-columns {

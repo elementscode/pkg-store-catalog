@@ -66,7 +66,7 @@ function price(row: ProductRow, currency: string): string {
   <div class="store-catalog-products stack is-xl">
     <PageHeader
       label="Catalog"
-      title="Products"
+      title={data.title}
       description="Everything the store sells, with its status and price."
     >
       <ButtonLink slot="actions" href={data.collectionsPath}>Collections</ButtonLink>

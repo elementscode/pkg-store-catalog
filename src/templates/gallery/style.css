@@ -1,3 +1,5 @@
+@layer reset, tokens, base, components, templates, utilities, overrides;
+
 @layer templates {
   /* The photos of a product: one large, and a strip of small ones that
      choose it. On a phone the strip runs under the photo. On a wide screen
