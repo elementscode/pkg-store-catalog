@@ -101,7 +101,21 @@
   }
 
   .store-catalog-product-quantity {
-    width: 8.5rem;
+    width: 9.5rem;
+  }
+
+  /* The number sits between its two buttons with no padding of its own,
+     so two digits fit under a theme whose controls are wide pills. */
+  .store-catalog-product-quantity .number-input-input {
+    min-width: 2.5rem;
+    padding-inline: 0;
+    text-align: center;
+  }
+
+  .store-catalog-product-quantity .number-input-button {
+    flex: none;
+    width: var(--control-height-lg, 3rem);
+    padding-inline: 0;
   }
 
   /* What the page says after an add. The line keeps its height empty, so
@@ -164,7 +178,7 @@
     /* What the shopper picks stays in view beside a long run of photos. */
     .store-catalog-product-info {
       position: sticky;
-      top: var(--space-8);
+      top: var(--space-24);
     }
   }
 }
