@@ -2,6 +2,7 @@ export { authorize, configure, StoreCatalogHooks, StoreCatalogOptions } from "./
 export * from "./models";
 export { ImageSize, imageSize, sniffPhotoType } from "./image-size";
 export {
+  countProducts,
   findProduct,
   findProductByHandle,
   findVariant,
@@ -10,6 +11,7 @@ export {
   listSpecs,
   listVariants,
   productDetail,
+  saveOptionsAndVariants,
   saveProduct,
   saveVariant,
   setOptions,
@@ -17,7 +19,9 @@ export {
   setSpecs,
 } from "./products";
 export {
+  CollectionsState,
   collectionProductIds,
+  collectionsState,
   findCollection,
   findCollectionByHandle,
   firstCollectionOf,

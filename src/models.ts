@@ -353,6 +353,17 @@ export interface ProductDetail {
 }
 
 /**
+ * The answer of a save of a product's options together with the unsaved
+ * edits of its variants. When the options would remove variants that have
+ * unsaved edits, nothing is written: detail is null and lost holds the
+ * titles of those variants. Otherwise detail is the product as saved.
+ */
+export interface OptionsSave {
+  detail: ProductDetail | null;
+  lost: string[];
+}
+
+/**
  * Whether a shopper can buy an option value with the rest of what they
  * picked: plenty, only a few left, or none.
  */
@@ -439,4 +450,16 @@ export function collectionUrl(shopPath: string, handle: string): string {
 /** What a status is called on a page: "Draft", "Active", "Archived". */
 export function statusName(status: ProductStatus): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+/**
+ * The Badge variant a status is drawn with: green for a product on sale,
+ * grey for a draft and an outline for an archived one.
+ */
+export function statusBadge(status: ProductStatus): "success" | "neutral" | "outline" {
+  if (status === ProductStatus.Active) {
+    return "success";
+  }
+
+  return status === ProductStatus.Draft ? "neutral" : "outline";
 }

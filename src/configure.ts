@@ -9,6 +9,12 @@ export interface StoreCatalogOptions {
   path?: string;
 
   /**
+   * The path the app routes the collections page at. Left out, it is
+   * `${path}/collections`.
+   */
+  collectionsPath?: string;
+
+  /**
    * The path the app routes the store's pages under, "" for the root. A
    * product is at `${shopPath}/products/:handle`, a collection at
    * `${shopPath}/collections/:handle` and search at `${shopPath}/search`.
@@ -51,6 +57,7 @@ export interface StoreCatalogHooks {
 
 const DEFAULTS: Required<StoreCatalogOptions> = {
   path: "/products",
+  collectionsPath: "/products/collections",
   shopPath: "",
   photoPath: "/photos",
   currency: "USD",
@@ -69,6 +76,7 @@ let hooks: StoreCatalogHooks = {};
  */
 export function configure(opts?: StoreCatalogOptions, fns?: StoreCatalogHooks): void {
   options = { ...DEFAULTS, ...opts };
+  options.collectionsPath = opts?.collectionsPath || `${options.path}/collections`;
   hooks = { ...fns };
 }
 

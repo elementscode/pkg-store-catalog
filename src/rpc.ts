@@ -2,23 +2,21 @@ import { File, ValidationError, db } from "@elements/app";
 import { authorize } from "./configure";
 import { productCards } from "./cards";
 import {
-  collectionProductIds,
-  listCollections,
+  CollectionsState,
+  collectionsState,
+  removeCollection,
   saveCollection,
   setCollectionProducts,
 } from "./collections";
 import {
   CardFilter,
   CardPage,
-  Collection,
   CollectionInput,
   OptionInput,
+  OptionsSave,
   Photo,
   Product,
-  ProductDetail,
-  ProductFilter,
   ProductInput,
-  ProductRow,
   Spec,
   SpecInput,
   StoreCatalogAction,
@@ -28,12 +26,10 @@ import {
 import { addPhoto, findPhoto, listPhotos, removePhoto, reorderPhotos, setPhotoAlt, setPhotoOptionValue } from "./photos";
 import {
   findVariant,
-  listProducts,
   listVariants,
-  productDetail,
+  saveOptionsAndVariants,
   saveProduct,
   saveVariant,
-  setOptions,
   setSpecs,
 } from "./products";
 
@@ -58,12 +54,6 @@ export interface CollectionEdit extends CollectionInput {
   productIds: string[];
 }
 
-/** Every collection, and the ids of each one's products in order, by collection id. */
-export interface CollectionsState {
-  collections: Collection[];
-  members: Record<string, string[]>;
-}
-
 /**
  * The cards a collection or search page shows after a shopper changes a
  * filter, the sort or asks for more.
@@ -76,17 +66,6 @@ export function shopCards(filter: CardFilter): CardPage {
   return productCards({ ...filter, limit: Math.min(filter.limit ?? MOST_CARDS, MOST_CARDS) });
 }
 
-/**
- * The merchant's list of products for a search and a status.
- *
- * @rpc
- */
-export function searchProducts(filter: ProductFilter): ProductRow[] {
-  authorize(StoreCatalogAction.Read);
-
-  return listProducts(filter);
-}
-
 /** @rpc */
 export function editProduct(input: ProductInput): Product {
   authorize(StoreCatalogAction.ManageProducts);
@@ -95,16 +74,24 @@ export function editProduct(input: ProductInput): Product {
 }
 
 /**
- * Writes a product's options and returns the product with its new variants.
+ * Writes a product's options together with the edits typed into the
+ * variants grid and not saved yet, all or none, and returns the product.
+ * `pending` holds only the edited variants. When the new options would
+ * remove a variant that has a pending edit, nothing is written and the
+ * answer names those variants in `lost`. A second call with `discard`
+ * writes the options and drops those edits.
  *
  * @rpc
  */
-export function editOptions(productId: string, options: OptionInput[]): ProductDetail {
+export function editOptions(
+  productId: string,
+  options: OptionInput[],
+  pending: VariantInput[] = [],
+  discard: boolean = false,
+): OptionsSave {
   authorize(StoreCatalogAction.ManageProducts);
 
-  setOptions(productId, options);
-
-  return productDetail(productId);
+  return saveOptionsAndVariants(productId, options, pending, discard);
 }
 
 /**
@@ -191,22 +178,6 @@ export function deletePhoto(photoId: string): void {
 }
 
 /**
- * Every collection with the ids of its products.
- *
- * @server
- */
-export function collectionsState(): CollectionsState {
-  const collections = listCollections();
-  const members: Record<string, string[]> = {};
-
-  for (const collection of collections) {
-    members[collection.id] = collectionProductIds(collection.id);
-  }
-
-  return { collections, members };
-}
-
-/**
  * Saves a collection with its products in order, and returns every
  * collection.
  *
@@ -223,4 +194,18 @@ export function editCollection(edit: CollectionEdit): CollectionsState {
 
     return collectionsState();
   });
+}
+
+/**
+ * Deletes a collection and returns the collections that are left. The
+ * products it held stay.
+ *
+ * @rpc
+ */
+export function deleteCollection(id: string): CollectionsState {
+  authorize(StoreCatalogAction.ManageCollections);
+
+  removeCollection(id);
+
+  return collectionsState();
 }

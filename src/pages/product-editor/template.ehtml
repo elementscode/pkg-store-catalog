@@ -1,13 +1,23 @@
 import "./style.css";
 import type { ProductEditorData } from "./index";
 import { File, redirect } from "@elements/app";
-import { Button } from "@elements/ui/button";
+import { Alert, AlertAction } from "@elements/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogFooter,
+} from "@elements/ui/alert-dialog";
+import { Badge } from "@elements/ui/badge";
+import { Button, ButtonLink } from "@elements/ui/button";
 import { Card, CardContent } from "@elements/ui/card";
 import { Field } from "@elements/ui/field";
 import { FileUpload } from "@elements/ui/file-upload";
+import { FormRow, FormSection } from "@elements/ui/form-section";
 import { Icon } from "@elements/ui/icon";
 import { Input } from "@elements/ui/input";
 import { NativeSelect } from "@elements/ui/native-select";
+import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { Textarea } from "@elements/ui/textarea";
 import {
@@ -21,6 +31,7 @@ import {
   Variant,
   VariantInput,
   productUrl,
+  statusBadge,
   statusName,
 } from "../../models";
 import {
@@ -79,14 +90,22 @@ interface OptionRow {
   values: ValueRow[];
 }
 
-/** A variant as the grid edits it. Prices are dollars as typed, such as "148.00". */
-interface VariantRow {
-  id: string;
-  title: string;
+/** What a person types for one variant. Prices are dollars, such as "148.00". */
+interface VariantFields {
   sku: string;
   price: string;
   compareAt: string;
   weight: string;
+}
+
+/**
+ * A variant as the grid edits it. saved is what the server holds, so the
+ * page knows which rows have an edit that is not saved yet.
+ */
+interface VariantRow extends VariantFields {
+  id: string;
+  title: string;
+  saved: VariantFields;
 }
 
 interface SpecRow {
@@ -105,6 +124,14 @@ interface PhotoRow {
   saving: boolean;
 }
 
+/** The photo a person asked to delete, while the page asks whether to. */
+interface PhotoRemoval {
+  open: boolean;
+  photo: PhotoRow | null;
+  busy: boolean;
+  error: string;
+}
+
 /**
  * Everything the editor shows and changes. productId is "" for a product
  * that is not saved yet. title, handle and status are the saved ones, for
@@ -114,7 +141,7 @@ interface Editor {
   productId: string;
   title: string;
   handle: string;
-  status: string;
+  status: ProductStatus;
   details: DetailsForm;
   options: OptionRow[];
   variants: VariantRow[];
@@ -126,6 +153,10 @@ interface Editor {
   /* How many rows were added on this page, for the id of the next one. */
   added: number;
 
+  /* The variants whose unsaved edits the options, as typed, would remove. */
+  lost: string[];
+
+  removal: PhotoRemoval;
   detailsNote: Note;
   optionsNote: Note;
   variantsNote: Note;
@@ -152,14 +183,26 @@ function toOptionRow(option: ProductOption): OptionRow {
 }
 
 function toVariantRow(variant: Variant): VariantRow {
-  return {
-    id: variant.id,
-    title: variant.title,
+  const fields: VariantFields = {
     sku: variant.sku,
     price: dollars(variant.priceCents),
     compareAt: variant.compareAtCents === null ? "" : dollars(variant.compareAtCents),
     weight: String(variant.weightGrams),
   };
+
+  return { id: variant.id, title: variant.title, ...fields, saved: fields };
+}
+
+/* Whether a row of the grid holds something typed that is not saved. */
+function isEdited(row: VariantRow): boolean {
+  const saved = row.saved;
+
+  return (
+    row.sku !== saved.sku ||
+    row.price !== saved.price ||
+    row.compareAt !== saved.compareAt ||
+    row.weight !== saved.weight
+  );
 }
 
 function toSpecRow(spec: Spec): SpecRow {
@@ -189,6 +232,25 @@ function valueChoices(options: ProductOption[]): Choice[] {
   }
 
   return choices;
+}
+
+/* The photos as the server lists them, with what a person has typed for a
+   photo and not saved kept: its description, and the value it belongs to
+   when that value still exists. */
+function mergePhotos(rows: PhotoRow[], photos: Photo[], choices: Choice[]): PhotoRow[] {
+  return photos.map((photo) => {
+    const row = rows.find((each) => each.id === photo.id);
+
+    if (!row) {
+      return toPhotoRow(photo);
+    }
+
+    if (!choices.some((choice) => choice.value === row.optionValueId)) {
+      row.optionValueId = photo.optionValueId ?? "";
+    }
+
+    return row;
+  });
 }
 
 function blankDetails(): DetailsForm {
@@ -229,6 +291,8 @@ function toEditor(detail: ProductDetail | null): Editor {
     choices: valueChoices([]),
     files: [],
     added: 0,
+    lost: [],
+    removal: { open: false, photo: null, busy: false, error: "" },
     detailsNote: blankNote(),
     optionsNote: blankNote(),
     variantsNote: blankNote(),
@@ -284,7 +348,7 @@ function noteClass(note: Note): string {
   return "store-catalog-product-editor-note";
 }
 
-function variantName(variant: VariantRow): string {
+function variantName(variant: { title: string }): string {
   if (variant.title === "") {
     return "Default";
   }
@@ -312,6 +376,27 @@ function optionsFull(editor: Editor): boolean {
 
 function hasNoPhotos(editor: Editor): boolean {
   return editor.photos.length === 0;
+}
+
+/* What the page says before it drops the unsaved edits of removed variants. */
+function lostText(editor: Editor): string {
+  const names = editor.lost.join(", ");
+
+  if (editor.lost.length === 1) {
+    return `These options remove the variant ${names}, which has edits you have not saved.`;
+  }
+
+  return `These options remove ${editor.lost.length} variants with edits you have not saved: ${names}.`;
+}
+
+function removalText(editor: Editor): string {
+  const alt = editor.removal.photo?.alt ?? "";
+
+  if (alt === "") {
+    return "The photo is deleted from the product and from the store. It cannot be brought back.";
+  }
+
+  return `"${alt}" is deleted from the product and from the store. It cannot be brought back.`;
 }
 
 /* Whether a row is already first (by -1) or last (by 1) of its rows. */
@@ -476,22 +561,40 @@ function onAddValue(editor: Editor, option: OptionRow): void {
   option.values.push({ id: nextId(editor), value: "", swatch: "" });
 }
 
-/* Writes the options. The answer has the variants made for them, and the
-   photos, whose option value is cleared when that value was removed. */
-function onSaveOptions(editor: Editor): void {
+/* Writes the options together with the rows of the grid that hold an
+   unsaved edit, so a price typed and not saved is saved with them and not
+   replaced by the answer. When the options would remove a variant that has
+   such an edit, the server writes nothing and names it: the page then asks,
+   and `discard` is the person's answer to go on. What is typed for a photo
+   is kept too. */
+function onSaveOptions(editor: Editor, discard: boolean): void {
   begin(editor.optionsNote);
 
   try {
-    const detail = editOptions(editor.productId, editor.options.map(toOptionInput));
+    const pending = editor.variants.filter(isEdited).map(toVariantInput);
+    const answer = editOptions(editor.productId, editor.options.map(toOptionInput), pending, discard);
+    const detail = answer.detail;
 
+    if (detail === null) {
+      editor.lost = answer.lost;
+      editor.optionsNote.saving = false;
+      return;
+    }
+
+    editor.lost = [];
     editor.options = detail.options.map(toOptionRow);
     editor.variants = detail.variants.map(toVariantRow);
-    editor.photos = detail.photos.map(toPhotoRow);
     editor.choices = valueChoices(detail.options);
-    succeed(editor.optionsNote, "Saved.");
+    editor.photos = mergePhotos(editor.photos, detail.photos, editor.choices);
+    editor.variantsNote.text = "";
+    succeed(editor.optionsNote, pending.length > 0 ? "Saved, with the edits to the variants." : "Saved.");
   } catch (e) {
     fail(editor.optionsNote, e);
   }
+}
+
+function onKeepEditing(editor: Editor): void {
+  editor.lost = [];
 }
 
 function onSaveVariants(editor: Editor): void {
@@ -501,6 +604,7 @@ function onSaveVariants(editor: Editor): void {
     const saved = editVariants(editor.productId, editor.variants.map(toVariantInput));
 
     editor.variants = saved.map(toVariantRow);
+    editor.lost = [];
     succeed(editor.variantsNote, "Saved.");
   } catch (e) {
     fail(editor.variantsNote, e);
@@ -524,6 +628,8 @@ function onSaveSpecs(editor: Editor): void {
   }
 }
 
+/* Uploads the picked files and adds them after the photos on the page,
+   whose typed descriptions are kept. */
 function onUpload(editor: Editor): void {
   if (editor.files.length === 0) {
     fail(editor.photosNote, new Error("Pick a photo to upload."));
@@ -535,7 +641,7 @@ function onUpload(editor: Editor): void {
   try {
     const photos = uploadPhotos({ productId: editor.productId, files: editor.files });
 
-    editor.photos = photos.map(toPhotoRow);
+    editor.photos = mergePhotos(editor.photos, photos, editor.choices);
     editor.files = [];
     succeed(editor.photosNote, "Uploaded.");
   } catch (e) {
@@ -576,96 +682,117 @@ function onSavePhoto(editor: Editor, photo: PhotoRow): void {
   photo.saving = false;
 }
 
-function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
-  try {
-    deletePhoto(photo.id);
-    removeRow(editor.photos, photo);
-    succeed(editor.photosNote, "Photo removed.");
-  } catch (e) {
-    fail(editor.photosNote, e);
+function onAskRemovePhoto(editor: Editor, photo: PhotoRow): void {
+  editor.removal.photo = photo;
+  editor.removal.error = "";
+  editor.removal.open = true;
+}
+
+/* Deletes the photo the dialog asks about. The dialog stays open until the
+   server answers, and stays open with the reason when it refuses. */
+function onRemovePhoto(event: MouseEvent, editor: Editor): void {
+  const removal = editor.removal;
+
+  event.preventDefault();
+
+  if (!removal.photo || removal.busy) {
+    return;
   }
+
+  removal.busy = true;
+  removal.error = "";
+
+  try {
+    deletePhoto(removal.photo.id);
+    removeRow(editor.photos, removal.photo);
+    removal.open = false;
+    succeed(editor.photosNote, "Photo deleted.");
+  } catch (e) {
+    removal.error = (e as Error).message;
+  }
+
+  removal.busy = false;
 }
 
 /**
  * The product editor: the details of a product, and for a saved product its
  * options, the grid of its variants, its specs and its photos, each with a
- * save of its own. data is what load() returns.
+ * save of its own. A save of one section keeps what is typed in the others.
+ * data is what load() returns.
  */
 <ProductEditor (
   data: ProductEditorData,
   private editor: Editor = toEditor(data.detail),
 )>
   <div class="store-catalog-product-editor stack is-xl">
-    <header class="cluster is-lg justify-between items-end">
-      <div class="stack is-xs">
-        <p class="eyebrow">
-          <a class="link-action" href={data.path}>All products</a>
-        </p>
-        <h1>{heading(editor)}</h1>
-      </div>
-
-      <a
+    <PageHeader label="Product" title={heading(editor)} backHref={data.path} backText="Products">
+      <Badge e:if={!isNew(editor)} slot="badge" variant={statusBadge(editor.status)}>
+        {statusName(editor.status)}
+      </Badge>
+      <ButtonLink
         e:if={isActive(editor)}
-        class="link-action"
+        slot="actions"
         href={productUrl(data.shopPath, editor.handle)}
       >
         View in store
-      </a>
-    </header>
+      </ButtonLink>
+    </PageHeader>
 
-    <Card title="Details">
+    <Card>
       <CardContent>
         <form onsubmit={() => onSaveDetails(data, editor)}>
-          <div class="store-catalog-product-editor-fields">
-            <Field label="Title" class="store-catalog-product-editor-wide">
+          <FormSection title="Details" description="What the store says about the product.">
+            <Field label="Title">
               <Input name="title" value={editor.details.title} placeholder="Enamel Pot" />
             </Field>
 
-            <Field label="Handle" description="Left empty, it is made from the title.">
-              <Input name="handle" value={editor.details.handle} placeholder="enamel-pot" />
+            <FormRow>
+              <Field label="Handle" description="Left empty, it is made from the title.">
+                <Input name="handle" value={editor.details.handle} placeholder="enamel-pot" />
+              </Field>
+
+              <Field label="Status">
+                <NativeSelect
+                  name="status"
+                  value={editor.details.status}
+                  options={STATUS_OPTIONS}
+                  block
+                />
+              </Field>
+            </FormRow>
+
+            <FormRow>
+              <Field label="Vendor">
+                <Input name="vendor" value={editor.details.vendor} />
+              </Field>
+
+              <Field label="Type">
+                <Input name="productType" value={editor.details.productType} />
+              </Field>
+            </FormRow>
+
+            <Field label="Description">
+              <Textarea name="description" value={editor.details.description} rows={5} />
             </Field>
 
-            <Field label="Status">
-              <NativeSelect
-                name="status"
-                value={editor.details.status}
-                options={STATUS_OPTIONS}
-                block
-              />
-            </Field>
-
-            <Field label="Vendor">
-              <Input name="vendor" value={editor.details.vendor} />
-            </Field>
-
-            <Field label="Type">
-              <Input name="productType" value={editor.details.productType} />
-            </Field>
-
-            <Field label="Description" class="store-catalog-product-editor-wide">
-              <Textarea name="description" value={editor.details.description} rows={4} />
-            </Field>
-          </div>
-
-          <div class="store-catalog-product-editor-foot">
-            <Button type="submit" variant="primary" loading={editor.detailsNote.saving}>
+            <Button slot="footer" type="submit" variant="primary" loading={editor.detailsNote.saving}>
               {detailsLabel(editor)}
             </Button>
-            <p class={noteClass(editor.detailsNote)} role="status">{editor.detailsNote.text}</p>
-          </div>
+            <p slot="footer" class={noteClass(editor.detailsNote)} role="status">
+              {editor.detailsNote.text}
+            </p>
+          </FormSection>
         </form>
       </CardContent>
     </Card>
 
-    <div e:if={!isNew(editor)} class="stack is-xl">
-      <Card title="Options">
-        <CardContent>
-          <form onsubmit={() => onSaveOptions(editor)}>
-            <p class="store-catalog-product-editor-help">
-              A variant is made for each combination of values. Removing a value removes its
-              variants.
-            </p>
-
+    <Card e:if={!isNew(editor)}>
+      <CardContent>
+        <form onsubmit={() => onSaveOptions(editor, false)}>
+          <FormSection
+            title="Options"
+            description="What a shopper chooses, such as a size or a color. A variant is made for each combination of values, and removing a value removes its variants."
+          >
             <div e:for={option of editor.options} class="store-catalog-product-editor-option">
               <div class="store-catalog-product-editor-line">
                 <Input
@@ -723,23 +850,48 @@ function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
               </div>
             </div>
 
-            <div class="store-catalog-product-editor-foot">
+            <div>
               <Button disabled={optionsFull(editor)} onclick={() => onAddOption(editor)}>
                 <Icon name="plus" />
                 Add option
               </Button>
-              <Button type="submit" variant="primary" loading={editor.optionsNote.saving}>
-                Save options
-              </Button>
-              <p class={noteClass(editor.optionsNote)} role="status">{editor.optionsNote.text}</p>
             </div>
-          </form>
-        </CardContent>
-      </Card>
 
-      <Card title="Variants">
-        <CardContent>
-          <form onsubmit={() => onSaveVariants(editor)}>
+            <Alert
+              e:if={editor.lost.length > 0}
+              variant="warning"
+              title="Unsaved variant edits"
+              description={lostText(editor)}
+            >
+              <AlertAction>
+                <Button size="sm" onclick={() => onSaveOptions(editor, true)}>
+                  Save options and drop those edits
+                </Button>
+                <Button size="sm" variant="ghost" onclick={() => onKeepEditing(editor)}>
+                  Keep editing
+                </Button>
+              </AlertAction>
+            </Alert>
+
+            <Button slot="footer" type="submit" variant="primary" loading={editor.optionsNote.saving}>
+              Save options
+            </Button>
+            <p slot="footer" class={noteClass(editor.optionsNote)} role="status">
+              {editor.optionsNote.text}
+            </p>
+          </FormSection>
+        </form>
+      </CardContent>
+    </Card>
+
+    <Card e:if={!isNew(editor)}>
+      <CardContent>
+        <form onsubmit={() => onSaveVariants(editor)}>
+          <FormSection
+            class="store-catalog-product-editor-full"
+            title="Variants"
+            description="Each thing a shopper can buy, with its SKU, price and weight. Prices are in whole currency units, such as 148.00."
+          >
             <Table label="Variants">
               <table>
                 <thead>
@@ -798,21 +950,25 @@ function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
               </table>
             </Table>
 
-            <div class="store-catalog-product-editor-foot">
-              <Button type="submit" variant="primary" loading={editor.variantsNote.saving}>
-                Save variants
-              </Button>
-              <p class={noteClass(editor.variantsNote)} role="status">
-                {editor.variantsNote.text}
-              </p>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            <Button slot="footer" type="submit" variant="primary" loading={editor.variantsNote.saving}>
+              Save variants
+            </Button>
+            <p slot="footer" class={noteClass(editor.variantsNote)} role="status">
+              {editor.variantsNote.text}
+            </p>
+          </FormSection>
+        </form>
+      </CardContent>
+    </Card>
 
-      <Card title="Specs">
-        <CardContent>
-          <form onsubmit={() => onSaveSpecs(editor)}>
+    <Card e:if={!isNew(editor)}>
+      <CardContent>
+        <form onsubmit={() => onSaveSpecs(editor)}>
+          <FormSection
+            class="store-catalog-product-editor-roomy"
+            title="Specs"
+            description="The facts listed under the product in the store, in this order."
+          >
             <div class="store-catalog-product-editor-specs">
               <div e:for={spec of editor.specs} class="store-catalog-product-editor-line">
                 <Input
@@ -859,26 +1015,32 @@ function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
               </div>
             </div>
 
-            <div class="store-catalog-product-editor-foot">
+            <div>
               <Button onclick={() => onAddSpec(editor)}>
                 <Icon name="plus" />
                 Add spec
               </Button>
-              <Button type="submit" variant="primary" loading={editor.specsNote.saving}>
-                Save specs
-              </Button>
-              <p class={noteClass(editor.specsNote)} role="status">{editor.specsNote.text}</p>
             </div>
-          </form>
-        </CardContent>
-      </Card>
 
-      <Card title="Photos">
-        <CardContent>
-          <form
-            class="store-catalog-product-editor-upload"
-            onsubmit={() => onUpload(editor)}
-          >
+            <Button slot="footer" type="submit" variant="primary" loading={editor.specsNote.saving}>
+              Save specs
+            </Button>
+            <p slot="footer" class={noteClass(editor.specsNote)} role="status">
+              {editor.specsNote.text}
+            </p>
+          </FormSection>
+        </form>
+      </CardContent>
+    </Card>
+
+    <Card e:if={!isNew(editor)}>
+      <CardContent>
+        <FormSection
+          class="store-catalog-product-editor-full"
+          title="Photos"
+          description="The first photo is the one a product card shows. A photo that belongs to a value, such as a color, is shown when a shopper picks that value."
+        >
+          <form class="store-catalog-product-editor-upload" onsubmit={() => onUpload(editor)}>
             <FileUpload
               name="photos"
               files={editor.files}
@@ -950,8 +1112,8 @@ function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
                   variant="ghost"
                   size="sm"
                   icon
-                  label="Remove photo"
-                  onclick={() => onRemovePhoto(editor, photo)}
+                  label="Delete photo"
+                  onclick={() => onAskRemovePhoto(editor, photo)}
                 >
                   <Icon name="trash" />
                 </Button>
@@ -962,8 +1124,22 @@ function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
           <p e:if={hasNoPhotos(editor)} class="store-catalog-product-editor-none">
             No photos yet.
           </p>
-        </CardContent>
-      </Card>
-    </div>
+        </FormSection>
+      </CardContent>
+    </Card>
+
+    <AlertDialog open={editor.removal.open} title="Delete this photo?" description={removalText(editor)}>
+      <p class="store-catalog-product-editor-refusal" role="alert">{editor.removal.error}</p>
+      <AlertDialogFooter>
+        <AlertDialogCancel>Keep the photo</AlertDialogCancel>
+        <AlertDialogAction
+          variant="danger"
+          loading={editor.removal.busy}
+          onclick={(event: MouseEvent) => onRemovePhoto(event, editor)}
+        >
+          Delete photo
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialog>
   </div>
 </ProductEditor>

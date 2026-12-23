@@ -40,7 +40,9 @@ test("merchant pages", () => {
     equal(data.query, title);
     equal(data.status, "");
     equal(row?.variantCount, 4);
-    assert(page.includes("<h1>Products</h1>"), "the page has its heading");
+    equal(data.total, 1);
+    equal(data.page, 1);
+    assert(page.includes(">Products</h1>"), "the page has its heading");
     assert(page.includes(title), "the product is not named");
     assert(page.includes(`href='/products/${pot.product.id}'`), "the title links to the editor");
     assert(page.includes("href='/products/new'"), "the page links to a new product");
@@ -102,7 +104,39 @@ test("merchant pages", () => {
     const empty = new Products({ data: none }).toHtml();
 
     equal(none.products.length, 0);
-    assert(empty.includes("No product matches"), "the empty list says nothing");
+    equal(none.total, 0);
+    assert(empty.includes("No products match"), "the empty list says nothing");
+  });
+
+  test("the products page reads one page of 25, counts every match and stays on a page that exists", () => {
+    allowAll();
+
+    const title = `Ramekin ${unique()}`;
+
+    for (let made = 0; made < 27; made++) {
+      makeProduct(title);
+    }
+
+    const first = productsLoad(request({}, { q: title }), RESPONSE);
+    const second = productsLoad(request({}, { q: title, page: "2" }), RESPONSE);
+    const past = productsLoad(request({}, { q: title, page: "9" }), RESPONSE);
+    const odd = productsLoad(request({}, { q: title, page: "-3" }), RESPONSE);
+    const ids = [...first.products, ...second.products].map((each) => each.id);
+
+    equal(first.pageSize, 25);
+    equal(first.total, 27);
+    equal(first.products.length, 25);
+    equal(second.page, 2);
+    equal(second.products.length, 2);
+    equal(new Set(ids).size, 27, "no product is on both pages");
+    equal(past.page, 2, "a page past the last is the last");
+    equal(past.products.map((each) => each.id), second.products.map((each) => each.id));
+    equal(odd.page, 1);
+
+    const html = new Products({ data: first }).toHtml();
+
+    assert(html.includes(`page=2`), "the next page is linked");
+    assert(html.includes(`q=${title.replace(" ", "+")}`), "the link keeps the search");
   });
 
   test("the editor of a new product shows only its details", () => {
@@ -113,7 +147,7 @@ test("merchant pages", () => {
 
     equal(data.detail, null);
     equal(data.title, "Add a product");
-    assert(page.includes("<h1>Add a product</h1>"), "the page has its heading");
+    assert(page.includes(">Add a product</h1>"), "the page has its heading");
     assert(page.includes("Details"), "the details are missing");
     assert(page.includes("Add product"), "the save button is missing");
     assert(!page.includes("Save options"), "a new product has options");
@@ -139,7 +173,7 @@ test("merchant pages", () => {
 
     equal(data.title, title);
     equal(data.detail?.variants.length, 4);
-    assert(page.includes(`<h1>${title}</h1>`), "the heading is not the product's title");
+    assert(page.includes(`>${title}</h1>`), "the heading is not the product's title");
     assert(page.includes("href='/admin/products'"), "the page does not link back to the list");
     assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "no link to the store");
     assert(page.includes(`value='${sku}'`), "the SKU is not in an input");
@@ -201,7 +235,7 @@ test("merchant pages", () => {
     equal(listed?.productCount, 2);
     equal(data.state.members[collection.id].join(","), `${second.id},${first.id}`);
     assert(data.products.some((each) => each.id === first.id), "a product is not offered");
-    assert(page.includes("<h1>Collections</h1>"), "the page has its heading");
+    assert(page.includes(">Collections</h1>"), "the page has its heading");
     assert(page.includes(handle), "the collection's handle is not shown");
     assert(page.includes("href='/admin/products'"), "the page does not link to the products");
     assert(page.includes("Save collection"), "the form is not on the page");

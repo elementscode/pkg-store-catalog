@@ -11,27 +11,47 @@
     min-width: 0;
   }
 
+  .store-catalog-collections-title {
+    display: block;
+    color: var(--ink);
+    font-weight: var(--weight-medium);
+  }
+
+  /* The collection's address in the store, under its title. */
   .store-catalog-collections-handle {
     color: var(--ink-soft);
-    font-family: var(--font-mono);
     font-size: var(--text-sm);
+    text-decoration: none;
+    overflow-wrap: anywhere;
   }
 
-  .store-catalog-collections-none {
-    margin: 0;
-    color: var(--ink-soft);
+  .store-catalog-collections-handle:hover {
+    color: var(--ink);
+    text-decoration: underline;
   }
 
-  .store-catalog-collections-form {
+  .store-catalog-collections-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .store-catalog-collections-products {
     display: grid;
     gap: var(--space-2);
   }
 
   .store-catalog-collections-label {
-    margin: var(--space-2) 0 0;
+    margin: 0;
     color: var(--ink);
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
+  }
+
+  .store-catalog-collections-none {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
   }
 
   /* The collection's products in the order the store shows them. */
@@ -81,16 +101,8 @@
     min-width: 0;
   }
 
-  /* The Save button with the line its answer is written on. The line is
-     kept when it is empty, so nothing moves when a save answers. */
-  .store-catalog-collections-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-    margin-top: var(--space-4);
-  }
-
+  /* The line an answer is written on. It is kept when it is empty, so
+     nothing moves when a save answers. */
   .store-catalog-collections-note {
     flex: 1 1 12rem;
     min-height: 1.5em;
@@ -101,5 +113,13 @@
 
   .store-catalog-collections-note.is-failed {
     color: var(--danger-ink);
+  }
+
+  /* What the dialog says when the server refuses. The line is kept empty. */
+  .store-catalog-collections-refusal {
+    min-height: 1.5em;
+    margin: 0;
+    color: var(--danger-ink);
+    font-size: var(--text-sm);
   }
 }

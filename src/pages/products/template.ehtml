@@ -1,57 +1,51 @@
 import "./style.css";
 import type { ProductsData } from "./index";
 import { Badge } from "@elements/ui/badge";
-import { ButtonLink } from "@elements/ui/button";
-import { Empty } from "@elements/ui/empty";
-import { Field } from "@elements/ui/field";
+import { Button, ButtonLink } from "@elements/ui/button";
 import { Input } from "@elements/ui/input";
 import { NativeSelect } from "@elements/ui/native-select";
+import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
-import {
-  PRODUCT_STATUSES,
-  ProductRow,
-  ProductStatus,
-  priceRange,
-  statusName,
-} from "../../models";
-import { searchProducts } from "../../rpc";
-
-type BadgeVariant = "success" | "neutral" | "outline";
-
-/** The search, the status and the rows they match. */
-interface ProductList {
-  query: string;
-  status: string;
-  rows: ProductRow[];
-  error: string;
-
-  /* The number of the last search sent, so a slow answer never replaces a newer one. */
-  sent: number;
-}
+import { TableFrame } from "@elements/ui/table-frame";
+import { ToolbarForm } from "@elements/ui/toolbar";
+import { PRODUCT_STATUSES, ProductRow, priceRange, statusBadge, statusName } from "../../models";
 
 const STATUS_OPTIONS = [
-  { value: "", label: "All" },
-  ...PRODUCT_STATUSES.map((status) => ({ value: status, label: statusName(status) })),
+  { value: "", label: "Any status" },
+  ...PRODUCT_STATUSES.map((status) => ({ value: status as string, label: statusName(status) })),
 ];
 
-function productCount(rows: ProductRow[]): string {
-  if (rows.length === 1) {
+function isFiltered(data: ProductsData): boolean {
+  return data.query !== "" || data.status !== "";
+}
+
+function productCount(data: ProductsData): string {
+  if (data.total === 1) {
     return "1 product";
   }
 
-  return `${rows.length} products`;
+  return `${data.total} products`;
 }
 
-function statusBadge(status: ProductStatus): BadgeVariant {
-  if (status === ProductStatus.Active) {
-    return "success";
+/* The address of a page of the list, with the search and the status kept. */
+function pageUrl(data: ProductsData, page: number): string {
+  const params = new URLSearchParams();
+
+  if (data.query !== "") {
+    params.set("q", data.query);
   }
 
-  if (status === ProductStatus.Draft) {
-    return "neutral";
+  if (data.status !== "") {
+    params.set("status", data.status);
   }
 
-  return "outline";
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+
+  const text = params.toString();
+
+  return text === "" ? data.path : `${data.path}?${text}`;
 }
 
 function price(row: ProductRow, currency: string): string {
@@ -62,125 +56,99 @@ function price(row: ProductRow, currency: string): string {
   return priceRange(row.priceFromCents, row.priceToCents, currency);
 }
 
-/* Asks for the rows of the search and the status, and shows them in place. */
-function onSearch(list: ProductList): void {
-  list.sent += 1;
-
-  const sent = list.sent;
-
-  try {
-    const rows = searchProducts({
-      query: list.query,
-      status: list.status === "" ? undefined : (list.status as ProductStatus),
-    });
-
-    if (sent === list.sent) {
-      list.rows = rows;
-      list.error = "";
-    }
-  } catch (e) {
-    list.error = (e as Error).message;
-  }
-}
-
 /**
- * The merchant's list of products: a search, a status filter and a row for
- * each product with its first photo, status, number of variants and price.
- * data is what load() returns.
+ * The merchant's list of products: a search, a status filter and one page
+ * of rows, each with the product's first photo, status, number of variants
+ * and price. The search, the status and the page are in the address. data
+ * is what load() returns.
  */
-<Products (
-  data: ProductsData,
-  private list: ProductList = {
-    query: data.query,
-    status: data.status,
-    rows: data.products,
-    error: "",
-    sent: 0,
-  },
-)>
+<Products (data: ProductsData)>
   <div class="store-catalog-products stack is-xl">
-    <header class="cluster is-lg justify-between items-end">
-      <div class="stack is-xs">
-        <p class="eyebrow">Catalog</p>
-        <h1>Products</h1>
-        <p class="lede">{productCount(list.rows)}</p>
-      </div>
+    <PageHeader
+      label="Catalog"
+      title="Products"
+      description="Everything the store sells, with its status and price."
+    >
+      <ButtonLink slot="actions" href={data.collectionsPath}>Collections</ButtonLink>
+      <ButtonLink slot="actions" href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
+    </PageHeader>
 
-      <div class="cluster is-sm">
-        <a class="link-action" href={`${data.path}/collections`}>Collections</a>
-        <ButtonLink href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
-      </div>
-    </header>
-
-    <form class="store-catalog-products-filters" onsubmit={() => onSearch(list)}>
-      <Field label="Search" class="store-catalog-products-search" reserveError={false}>
+    <TableFrame
+      page={data.page}
+      pageSize={data.pageSize}
+      total={data.total}
+      href={(page: number) => pageUrl(data, page)}
+      filtered={isFiltered(data)}
+      emptyTitle="No products yet"
+      emptyDescription="Add a product to start the catalog."
+      filteredTitle="No products match"
+      filteredDescription="Change the search or the status."
+    >
+      <ToolbarForm
+        slot="toolbar"
+        action={data.path}
+        label="Filter products"
+        summary={productCount(data)}
+      >
         <Input
+          slot="search"
           type="search"
           name="q"
-          value={list.query}
+          value={data.query}
           placeholder="Title, vendor or SKU"
-          oninput={() => onSearch(list)}
+          aria-label="Search products"
         />
-      </Field>
-
-      <Field label="Status" reserveError={false}>
         <NativeSelect
           name="status"
-          value={list.status}
+          value={data.status}
           options={STATUS_OPTIONS}
-          onchange={() => onSearch(list)}
+          aria-label="Status"
         />
-      </Field>
-    </form>
+        <Button slot="actions" type="submit">Filter</Button>
+      </ToolbarForm>
 
-    <p class="store-catalog-products-error" role="alert">{list.error}</p>
+      <ButtonLink e:if={isFiltered(data)} slot="empty" href={data.path}>Clear the filters</ButtonLink>
+      <ButtonLink e:else slot="empty" href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
 
-    <Table e:if={list.rows.length > 0} label="Products">
-      <table>
-        <thead>
-          <tr>
-            <TableHead>
-              <span class="sr-only">Photo</span>
-            </TableHead>
-            <TableHead>Product</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead align="end">Variants</TableHead>
-            <TableHead align="end">Price</TableHead>
-          </tr>
-        </thead>
-        <tbody>
-          <tr e:for={row of list.rows}>
-            <TableCell class="store-catalog-products-photo">
-              <div class="store-catalog-products-thumb">
-                <img
-                  e:if={row.photo}
-                  src={row.photo.url}
-                  alt={row.photo.alt}
-                  width={row.photo.width}
-                  height={row.photo.height}
-                  loading="lazy"
-                >
-              </div>
-            </TableCell>
-            <TableCell wrap>
-              <a class="link-action" href={`${data.path}/${row.id}`}>{row.title}</a>
-            </TableCell>
-            <TableCell>
-              <Badge variant={statusBadge(row.status)}>{statusName(row.status)}</Badge>
-            </TableCell>
-            <TableCell align="end">{row.variantCount}</TableCell>
-            <TableCell align="end">{price(row, data.currency)}</TableCell>
-          </tr>
-        </tbody>
-      </table>
-    </Table>
-
-    <Empty
-      e:else
-      variant="outline"
-      title="No product matches"
-      description="Change the search or the status, or add a product."
-      class="flex-none"
-    />
+      <Table label="Products">
+        <table>
+          <thead>
+            <tr>
+              <TableHead>
+                <span class="sr-only">Photo</span>
+              </TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead align="end">Variants</TableHead>
+              <TableHead align="end">Price</TableHead>
+            </tr>
+          </thead>
+          <tbody>
+            <tr e:for={row of data.products}>
+              <TableCell class="store-catalog-products-photo">
+                <div class="store-catalog-products-thumb">
+                  <img
+                    e:if={row.photo}
+                    src={row.photo.url}
+                    alt={row.photo.alt}
+                    width={row.photo.width}
+                    height={row.photo.height}
+                    loading="lazy"
+                  >
+                </div>
+              </TableCell>
+              <TableCell wrap>
+                <a class="link-action" href={`${data.path}/${row.id}`}>{row.title}</a>
+              </TableCell>
+              <TableCell>
+                <Badge variant={statusBadge(row.status)}>{statusName(row.status)}</Badge>
+              </TableCell>
+              <TableCell align="end">{row.variantCount}</TableCell>
+              <TableCell align="end">{price(row, data.currency)}</TableCell>
+            </tr>
+          </tbody>
+        </table>
+      </Table>
+    </TableFrame>
   </div>
 </Products>

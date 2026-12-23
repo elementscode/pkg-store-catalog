@@ -148,12 +148,18 @@ export function saveCollection(input: CollectionInput): Collection {
   });
 }
 
-/** @server */
+/**
+ * Deletes a collection. Its list of products goes with it, and the products
+ * themselves stay. An id no collection has is a not-found error.
+ *
+ * @server
+ */
 export function removeCollection(id: string): void {
   db.query`
     delete from storeCatalog.collections
     where id = ${id}
-  `;
+    returning id
+  `.firstOrThrow("No collection has that id.");
 }
 
 /**
@@ -190,18 +196,56 @@ export function setCollectionProducts(collectionId: string, productIds: string[]
       where collectionId = ${collectionId}
     `;
 
-    for (const [position, productId] of ordered.entries()) {
-      db.query`
-        insert into storeCatalog.collectionProducts (
-          collectionId,
-          productId,
-          position
-        ) values (
-          ${collectionId},
-          ${productId},
-          ${position}
-        )
-      `;
-    }
+    // One statement for every product: unnest numbers the ids in order
+    // from 1, and a position counts from 0.
+    db.query`
+      insert into storeCatalog.collectionProducts (
+        collectionId,
+        productId,
+        position
+      )
+      select
+        ${collectionId},
+        listed.productId,
+        listed.place - 1
+      from unnest(${ordered}::uuid[]) with ordinality as listed (productId, place)
+    `;
   });
+}
+
+/** Every collection, and the ids of each one's products in order, by collection id. */
+export interface CollectionsState {
+  collections: Collection[];
+  members: Record<string, string[]>;
+}
+
+/**
+ * Every collection with the ids of its products, in two queries.
+ *
+ * @server
+ */
+export function collectionsState(): CollectionsState {
+  const collections = listCollections();
+  const members: Record<string, string[]> = {};
+
+  const rows = db.query<{ collectionId: string; productId: string }>`
+    select
+      collectionId,
+      productId
+    from storeCatalog.collectionProducts
+    order by
+      collectionId,
+      position,
+      productId
+  `.all();
+
+  for (const collection of collections) {
+    members[collection.id] = [];
+  }
+
+  for (const row of rows) {
+    members[row.collectionId]?.push(row.productId);
+  }
+
+  return { collections, members };
 }

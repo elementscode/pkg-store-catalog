@@ -2,7 +2,7 @@ import { Request, Response } from "@elements/app";
 import { authorize, storeCatalogOptions } from "../../configure";
 import { ProductStatus, StoreCatalogAction } from "../../models";
 import { listProducts } from "../../products";
-import { CollectionsState, collectionsState } from "../../rpc";
+import { CollectionsState, collectionsState } from "../../collections";
 
 /* The most products the editor offers to add to a collection. */
 const MOST_PRODUCTS = 2000;

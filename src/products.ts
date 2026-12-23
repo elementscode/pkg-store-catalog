@@ -4,6 +4,7 @@ import {
   CardPhoto,
   OptionInput,
   OptionValue,
+  OptionsSave,
   PRODUCT_STATUSES,
   Product,
   ProductDetail,
@@ -147,14 +148,12 @@ export function findProductByHandle(handle: string): Product {
   `.firstOrThrow(`No product has the handle ${handle}.`);
 }
 
-/**
- * The merchant's list of products, newest first: each with its number of
- * variants, its price range and its first photo. query matches like the
- * store's search.
- *
- * @server
- */
-export function listProducts(filter: ProductFilter = {}): ProductRow[] {
+/* How many products listProducts returns when it is given no limit. */
+const LIST_LIMIT = 50;
+
+/* The products a merchant's filter matches: a status, and a search that
+   matches like the store's or finds part of a title. */
+function productConditions(filter: ProductFilter): Sql {
   const conditions: Sql[] = [sql`true`];
   const query = (filter.query ?? "").trim();
 
@@ -171,6 +170,17 @@ export function listProducts(filter: ProductFilter = {}): ProductRow[] {
     )`);
   }
 
+  return sql.join(conditions, sql` and `);
+}
+
+/**
+ * The merchant's list of products, newest first: one page of them, 50
+ * unless a limit is given, each with its number of variants, its price
+ * range and its first photo. query matches like the store's search.
+ *
+ * @server
+ */
+export function listProducts(filter: ProductFilter = {}): ProductRow[] {
   const rows = db.query<ProductRow & PhotoColumns>`
     select
       ${productColumns()},
@@ -210,15 +220,28 @@ export function listProducts(filter: ProductFilter = {}): ProductRow[] {
         f.id
       limit 1
     ) ph on true
-    where ${sql.join(conditions, sql` and `)}
+    where ${productConditions(filter)}
     order by
       p.createdAt desc,
       p.id desc
-    limit ${filter.limit ?? 500}
+    limit ${filter.limit ?? LIST_LIMIT}
     offset ${filter.offset ?? 0}
   `.all();
 
   return rows.map(productRowOf);
+}
+
+/**
+ * How many products a filter matches, whatever its limit and offset.
+ *
+ * @server
+ */
+export function countProducts(filter: ProductFilter = {}): number {
+  return db.query<{ total: number }>`
+    select count(*)::integer as total
+    from storeCatalog.products p
+    where ${productConditions(filter)}
+  `.firstOrThrow().total;
 }
 
 interface PhotoColumns {
@@ -784,6 +807,101 @@ export function setOptions(productId: string, options: OptionInput[]): Variant[]
     }
 
     return listVariants(productId);
+  });
+}
+
+/**
+ * The variants setOptions would delete for these options, worked out from
+ * the stored options and variants without writing anything. It follows the
+ * same rules as writeOptions and fitVariants: a variant with a value that a
+ * kept option no longer lists goes, and of two variants left with the same
+ * values, as when an option is removed, the later one goes. `options` are
+ * as cleanOptions returns them.
+ */
+export function doomedVariants(before: ProductOption[], variants: Variant[], options: OptionInput[]): Variant[] {
+  const matched = matchRows(before, (option) => option.name, options.map((option) => option.name));
+  const dropped: string[] = [];
+  const valueIds: (string | undefined)[][] = [];
+
+  for (const [position, option] of options.entries()) {
+    const old = matched[position]?.values ?? [];
+    const kept = matchRows(old, (value) => value.value, option.values.map((each) => each.value));
+
+    dropped.push(...old.filter((value) => !kept.includes(value)).map((value) => value.id));
+    valueIds.push(kept.map((value) => value?.id));
+  }
+
+  const taken = new Set<string>();
+
+  return variants.filter((variant) => {
+    const indexes = valueIds.map((ids) => {
+      return Math.max(ids.findIndex((id) => id !== undefined && variant.optionValueIds.includes(id)), 0);
+    });
+
+    const key = indexes.join(",");
+    const doomed = variant.optionValueIds.some((id) => dropped.includes(id)) || taken.has(key);
+
+    if (!doomed) {
+      taken.add(key);
+    }
+
+    return doomed;
+  });
+}
+
+/**
+ * Writes a product's options and the edits a person has typed into its
+ * variants, all or none, and returns the product as it is then. `pending`
+ * holds only the variants that were edited and not saved.
+ *
+ * New options can remove a variant. When a pending edit belongs to a variant
+ * the options would remove, nothing is written, `detail` is null and `lost` names
+ * those variants by title, so a page can ask before the edits are dropped.
+ * With `discard` the options are written and those edits are dropped.
+ *
+ * @server
+ */
+export function saveOptionsAndVariants(
+  productId: string,
+  options: OptionInput[],
+  pending: VariantInput[] = [],
+  discard: boolean = false,
+): OptionsSave {
+  const cleaned = cleanOptions(options);
+
+  return db.tx(() => {
+    // The product's row is locked, so the variants read here are the ones
+    // setOptions fits a moment later.
+    db.query`
+      select id
+      from storeCatalog.products
+      where id = ${productId}
+      for update
+    `.firstOrThrow("No product has that id.");
+
+    const variants = listVariants(productId);
+    const doomed = doomedVariants(listOptions(productId), variants, cleaned);
+
+    if (pending.some((input) => !variants.some((variant) => variant.id === input.id))) {
+      throw new ValidationError("A variant in the grid belongs to another product.");
+    }
+
+    // Nothing has been written yet, so asking first costs no undo.
+    const lost = doomed.filter((variant) => pending.some((input) => input.id === variant.id));
+
+    if (lost.length > 0 && !discard) {
+      return { detail: null, lost: lost.map((variant) => variant.title || "Default") };
+    }
+
+    setOptions(productId, options);
+
+    for (const input of pending) {
+      if (!doomed.some((variant) => variant.id === input.id)) {
+        saveVariant(input);
+      }
+    }
+
+    return { detail: productDetail(productId), lost: [] };
   });
 }
 

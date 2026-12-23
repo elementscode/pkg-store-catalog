@@ -8,9 +8,10 @@ import productLoad from "./pages/product";
 import productEditorLoad from "./pages/product-editor";
 import productsLoad from "./pages/products";
 import searchLoad from "./pages/search";
-import { listProducts } from "./products";
+import { countProducts } from "./products";
 import servePhoto from "./photo-route";
 import {
+  deleteCollection,
   deletePhoto,
   editCollection,
   editOptions,
@@ -19,7 +20,6 @@ import {
   editSpecs,
   editVariants,
   orderPhotos,
-  searchProducts,
   shopCards,
   uploadPhotos,
 } from "./rpc";
@@ -55,7 +55,6 @@ const GUARDED: Record<StoreCatalogAction, Record<string, () => unknown>> = {
 
   [StoreCatalogAction.Read]: {
     "products load": () => productsLoad(REQUEST, RESPONSE),
-    searchProducts: () => searchProducts({}),
   },
 
   [StoreCatalogAction.ManageProducts]: {
@@ -73,13 +72,14 @@ const GUARDED: Record<StoreCatalogAction, Record<string, () => unknown>> = {
   [StoreCatalogAction.ManageCollections]: {
     "collections load": () => collectionsLoad(REQUEST, RESPONSE),
     editCollection: () => editCollection({ title: `Refused ${unique()}`, productIds: [] }),
+    deleteCollection: () => deleteCollection(NO_ID),
   },
 };
 
 /* One call of each action that returns when the hook allows it. */
 const ALLOWED: Record<StoreCatalogAction, () => unknown> = {
   [StoreCatalogAction.Shop]: () => shopCards({ productIds: [] }),
-  [StoreCatalogAction.Read]: () => searchProducts({ limit: 1 }),
+  [StoreCatalogAction.Read]: () => productsLoad(REQUEST, RESPONSE),
   [StoreCatalogAction.ManageProducts]: () => deletePhoto(NO_ID),
   [StoreCatalogAction.ManageCollections]: () => collectionsLoad(REQUEST, RESPONSE),
 };
@@ -119,7 +119,7 @@ function refusesOnly(refused: StoreCatalogAction): void {
 
 /* How many products and collections there are, to see that nothing was written. */
 function rowCount(): number {
-  return listProducts({ limit: 100000 }).length + listCollections().length;
+  return countProducts() + listCollections().length;
 }
 
 /* Calls every guarded function and returns the names of those that were
@@ -249,11 +249,11 @@ test("authorize", () => {
   test("a missing hook is refused with how to pass one, and a hook's refusal with no message", () => {
     configure();
 
-    const missing = throws(() => searchProducts({}));
+    const missing = throws(() => productsLoad(REQUEST, RESPONSE));
 
     configure({}, { authorize: () => false });
 
-    const refused = throws(() => searchProducts({}));
+    const refused = throws(() => productsLoad(REQUEST, RESPONSE));
 
     assert(missing instanceof ForbiddenError);
     assert(missing.message.includes("pass an authorize function to storeCatalog.configure()"), missing.message);
@@ -268,7 +268,7 @@ test("authorize", () => {
       },
     });
 
-    assert(throws(() => searchProducts({})) instanceof AuthError);
-    assert(!(throws(() => searchProducts({})) instanceof ForbiddenError));
+    assert(throws(() => productsLoad(REQUEST, RESPONSE)) instanceof AuthError);
+    assert(!(throws(() => productsLoad(REQUEST, RESPONSE)) instanceof ForbiddenError));
   });
 });

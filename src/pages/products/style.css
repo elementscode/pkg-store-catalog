@@ -1,26 +1,4 @@
 @layer templates {
-  /* The search takes the room the status select leaves on the line. */
-  .store-catalog-products-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-4);
-  }
-
-  .store-catalog-products-search {
-    flex: 1 1 16rem;
-    max-width: 28rem;
-  }
-
-  /* The line a refused search is written on. It is kept when there is no
-     message, so the table does not move. */
-  .store-catalog-products-error {
-    min-height: 1.5em;
-    margin: 0;
-    color: var(--danger-ink);
-    font-size: var(--text-sm);
-  }
-
   .store-catalog-products-photo {
     width: 1%;
   }

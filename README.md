@@ -79,6 +79,7 @@ Options, each a plain value:
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `path` | `string` | `"/products"` | The path the app routes the merchant's pages under. |
+| `collectionsPath` | `string` | `${path}/collections` | The path the app routes the collections page at. The products page links to it. |
 | `shopPath` | `string` | `""` | The path the app routes the store's pages under. |
 | `photoPath` | `string` | `"/photos"` | The path the app routes the photo route under. A photo's URL is `${photoPath}/${photoId}?v=` followed by the first 12 characters of its hash. |
 | `currency` | `string` | `"USD"` | The currency every price is written in. |
@@ -101,9 +102,18 @@ Every page's `load`, every `@rpc` function and the photo route call
 | Action | Guards |
 |---|---|
 | `Shop` | The `collection`, `product` and `search` pages, the photo route and the rpc `shopCards`. An app that lets signed-out visitors shop returns `true` for it. |
-| `Read` | The `products` page and the rpc `searchProducts`. |
+| `Read` | The `products` page. |
 | `ManageProducts` | The `product-editor` page and the rpcs `editProduct`, `editOptions`, `editVariants`, `editSpecs`, `uploadPhotos`, `orderPhotos`, `editPhoto`, `deletePhoto`. |
-| `ManageCollections` | The `collections` page and the rpc `editCollection`. |
+| `ManageCollections` | The `collections` page and the rpcs `editCollection` and `deleteCollection`. |
+
+The rpc `editOptions(productId, options, pending = [], discard = false):
+OptionsSave` saves a product's options together with the variant edits a
+person typed and has not saved, in one transaction, so a save of the options
+never replaces a typed price. `pending` holds only the edited variants. When
+the options would remove a variant that has a pending edit, nothing is
+written and the answer is `{ detail: null, lost: [titles] }`. The editor then
+names those variants and asks. A second call with `discard` set to `true`
+writes the options and drops those edits.
 
 The server functions below call no hook. They carry the `@server` build tag,
 so browser code cannot call them, and an app or a seed program calls them
@@ -117,16 +127,18 @@ Imported from `@elements/store-catalog`.
 |---|---|
 | `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. `at` dates a product a seed writes. |
 | `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product, or `NotFoundError`. |
-| `listProducts(filter?: ProductFilter): ProductRow[]` | The merchant's list, newest first, by `status` and `query`. |
+| `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. |
+| `countProducts(filter?: ProductFilter): number` | How many products the filter matches on every page together. |
 | `setProductStatus(id, status, at?): Product` | Sets the status. A product that becomes active for the first time is published at `at`. |
 | `productDetail(productId): ProductDetail` | A product with its options, variants, specs and photos. |
 | `setOptions(productId, options: OptionInput[]): Variant[]` | Writes the options and values and makes one variant for each combination that has none. Returns every variant of the product. |
+| `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. |
 | `saveVariant(input: VariantInput): Variant` | Sets a variant's SKU, price, compare-at price and weight. |
 | `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | Reads of one product's parts. |
 | `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. |
 | `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. |
 | `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
-| `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `removeCollection(id)` | Reads and the removal of a collection. |
+| `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsState()`, `removeCollection(id)` | Reads and the removal of a collection. `removeCollection` deletes the collection and its list of products, keeps the products, and throws for an id no collection has. |
 | `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
 | `reorderPhotos(productId, photoIds): Photo[]`, `setPhotoAlt(photoId, alt): Photo`, `setPhotoOptionValue(photoId, optionValueId \| null): Photo`, `removePhoto(photoId): void` | Changes to a product's photos. |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
@@ -191,13 +203,23 @@ Each page is a `load` function and a template with one attribute, `data`.
 | `collection` | `<Collection>` | `CollectionData` | `${shopPath}/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` | | |
 | `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle` | | |
 | `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` | Search | `search` |
-| `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status` | Products | `list` |
+| `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` | Products | `list` |
 | `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id` and `${path}/new` | `params.id`, a product id or `new` | | |
-| `collections` | `<Collections>` | `CollectionsData` | `${path}/collections` | nothing | Collections | `folder` |
+| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | nothing | Collections | `folder` |
 
 `min` and `max` are prices in whole currency units, such as `min=20`. The
-products page links to `${path}/collections`, so route that page before
-`${path}/:id`.
+products page reads one page of 25 products and their count, and its search,
+status and page are in the address. It links to `collectionsPath`. An app
+that leaves that option out routes the collections page at
+`${path}/collections`, before `${path}/:id`.
+
+The collections page lists every collection, because a store has few of
+them, and offers up to 2000 products to add to one. Deleting a collection
+asks first in a dialog that names it and says how many products it holds.
+
+In the product editor each section has its own save, and a save of one
+section keeps what is typed in the others. "Save options" also saves the
+edited rows of the variants grid. Deleting a photo asks first.
 
 ```ts
 // app/pages/shop/product/index.ts

@@ -1,25 +1,33 @@
 @layer templates {
-  /* The fields of a product side by side where there is room, one under
-     the other on a phone. */
-  .store-catalog-product-editor-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: var(--space-2) var(--space-4);
+  /* The grid of variants and the photos take the whole width of the card.
+     The specs take more than a column of fields, for two inputs and three
+     buttons on a line. */
+  .form-section.store-catalog-product-editor-full {
+    --form-section-fields: 100%;
   }
 
-  .store-catalog-product-editor-wide {
-    grid-column: 1 / -1;
+  .form-section.store-catalog-product-editor-roomy {
+    --form-section-fields: var(--container-2xl);
   }
 
-  /* A section's Save button with the line its answer is written on. The
-     line is kept when it is empty, so nothing moves when a save answers. */
+  /* What a dialog says when the server refuses. The line is kept empty. */
+  .store-catalog-product-editor-refusal {
+    min-height: 1.5em;
+    margin: 0;
+    color: var(--danger-ink);
+    font-size: var(--text-sm);
+  }
+
+  /* The upload button with the line its answer is written on. */
   .store-catalog-product-editor-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-4);
-    margin-top: var(--space-4);
   }
+
+  /* The line a section's answer is written on. It is kept when it is
+     empty, so nothing moves when a save answers. */
 
   .store-catalog-product-editor-note {
     flex: 1 1 12rem;
@@ -33,16 +41,9 @@
     color: var(--danger-ink);
   }
 
-  .store-catalog-product-editor-help {
-    margin: 0 0 var(--space-4);
-    color: var(--ink-soft);
-    font-size: var(--text-sm);
-  }
-
   .store-catalog-product-editor-option {
     display: grid;
     gap: var(--space-3);
-    margin-bottom: var(--space-4);
     padding: var(--space-4);
     border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
@@ -86,7 +87,6 @@
   .store-catalog-product-editor-specs {
     display: grid;
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
   }
 
   /* The inputs of the variants grid keep a width a price or a SKU fits in. */
@@ -117,7 +117,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-4);
-    margin: var(--space-6) 0 0;
+    margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -145,7 +145,7 @@
   }
 
   .store-catalog-product-editor-none {
-    margin: var(--space-4) 0 0;
+    margin: 0;
     color: var(--ink-soft);
   }
 }
