@@ -92,7 +92,12 @@ Hooks:
 | `authorize` | `(action: StoreCatalogAction) => boolean \| Promise<boolean>` | Allows an action only by returning `true`. With no hook, with any other return value and with a throw, the action is refused with `ForbiddenError`. A hook may throw `AuthError` to send a signed-out person to sign in. |
 | `availability` | `(variantIds: string[]) => Record<string, number> \| Promise<Record<string, number>>` | How many of each variant can be bought now. A variant the answer leaves out is in stock. With no hook every variant is in stock. |
 
-The package awaits both hooks.
+The package awaits both hooks, so a hook may be `async` and query the
+database. A page or an rpc writes `authorize(StoreCatalogAction.Read)`. That
+function has the `@redirect to=authorizeAsync` build tag, so the build calls
+`authorizeAsync`, which awaits the hook and throws `ForbiddenError` unless
+the answer is exactly `true`. The `availability` hook is awaited the same
+way, in `availabilityOfAsync`.
 
 ## Actions
 
@@ -147,6 +152,7 @@ Imported from `@elements/store-catalog`.
 | `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. |
 | `variantsById(variantIds): VariantSummary[]` | Each variant with its product title, variant title, SKU, price, weight, a photo and `active`. |
 | `allVariants(): VariantSummary[]` | Every variant of every product. |
+| `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, in any case, for products in any status. In the order of product title, then the variant's place. At most `limit` ids, and never more than 1000. An empty query finds none. |
 | `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page address and write it back. |
 | `imageSize(type, data)`, `sniffPhotoType(data)` | The size and kind of a picture file, read from its header. |
 

@@ -524,6 +524,63 @@ export function variantsById(variantIds: string[]): VariantSummary[] {
   return summaries(sql`v.id = any(${ids}::uuid[])`);
 }
 
+/* How many ids findVariantIds returns when it is given no limit, and the
+   most it returns whatever limit it is given. */
+const FIND_LIMIT = 200;
+
+const FIND_MOST = 1000;
+
+/**
+ * The ids of the variants a search names, of products in any status: every
+ * word of the query is part of the product's title, of the variant's SKU or
+ * of one of the variant's option values, whatever its case. "moss 5.5"
+ * finds the 5.5 qt Moss variant of each pot. They are in the order of
+ * product title, then the variant's place. An empty query finds nothing.
+ * At most `limit` ids are returned, 200 when it is left out and never more
+ * than 1000.
+ *
+ * @server
+ */
+export function findVariantIds(query: string, limit: number = FIND_LIMIT): string[] {
+  const words = query.trim().split(/\s+/).filter((word) => word !== "");
+  const most = Math.min(Math.max(1, Math.floor(limit)), FIND_MOST);
+
+  if (words.length === 0) {
+    return [];
+  }
+
+  // A word is matched as it is typed: % and _ find themselves.
+  const patterns = words.map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+
+  return db.query<{ id: string }>`
+    select v.id
+    from storeCatalog.variants v
+    join storeCatalog.products p on p.id = v.productId
+    where not exists (
+      select 1
+      from unnest(${patterns}::text[]) as word (pattern)
+      where not (
+        p.title ilike word.pattern
+        or v.sku ilike word.pattern
+        or exists (
+          select 1
+          from storeCatalog.variantOptionValues vov
+          join storeCatalog.optionValues ov on ov.id = vov.optionValueId
+          where
+            vov.variantId = v.id
+            and ov.value ilike word.pattern
+        )
+      )
+    )
+    order by
+      p.title,
+      p.id,
+      v.position,
+      v.id
+    limit ${most}
+  `.all().map((row) => row.id);
+}
+
 /**
  * Every variant of every product, in any status, by product title.
  *

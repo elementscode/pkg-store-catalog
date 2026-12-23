@@ -40,5 +40,5 @@ export {
   setPhotoAlt,
   setPhotoOptionValue,
 } from "./photos";
-export { allVariants, productCards, relatedCards, variantsById } from "./cards";
+export { allVariants, findVariantIds, productCards, relatedCards, variantsById } from "./cards";
 export { filterFromQuery, filterToQuery } from "./shop-filter";

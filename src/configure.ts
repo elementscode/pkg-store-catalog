@@ -86,38 +86,28 @@ export function storeCatalogOptions(): Required<StoreCatalogOptions> {
 }
 
 /**
- * Returns the value of a hook that may be async. A hook the app passes can
- * query the database, and the build then makes it async. The build awaits
- * this call, so the functions that call hooks are written like the rest of
- * the package, without `await`.
- *
- * @redirect to=settleAsync
- */
-export function settle<T>(value: T | Promise<T>): T {
-  return value as T;
-}
-
-export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
-  return await value;
-}
-
-/**
  * Throws unless the app's `authorize` hook returns `true` for the action.
- * No hook, and any other answer, refuses. The hook's answer is waited for,
- * so a hook that reads
- * the user's roles from the database refuses before anything is loaded or
- * written.
+ * No hook, and any other answer, refuses. A caller writes
+ * `authorize(StoreCatalogAction.Read)`, and the build calls authorizeAsync
+ * and awaits it, so a hook that reads the user's roles from the database
+ * refuses before anything is loaded or written.
  *
  * @server
+ * @redirect to=authorizeAsync
  */
 export function authorize(action: StoreCatalogAction): void {
+  throw new Error("@elements/store-catalog: authorize() is called through authorizeAsync().");
+}
+
+/** @server */
+export async function authorizeAsync(action: StoreCatalogAction): Promise<void> {
   if (!hooks.authorize) {
     throw new ForbiddenError(
       "@elements/store-catalog: pass an authorize function to storeCatalog.configure() to allow access.",
     );
   }
 
-  if (settle(hooks.authorize(action)) !== true) {
+  if ((await hooks.authorize(action)) !== true) {
     throw new ForbiddenError();
   }
 }
@@ -125,15 +115,22 @@ export function authorize(action: StoreCatalogAction): void {
 /**
  * How many of each variant can be bought now, from the app's `availability`
  * hook. A variant the hook does not name, and every variant when there is no
- * hook, has null: it is in stock and nothing counts it.
+ * hook, has null: it is in stock and nothing counts it. The build calls
+ * availabilityOfAsync and awaits it.
  *
  * @server
+ * @redirect to=availabilityOfAsync
  */
 export function availabilityOf(variantIds: string[]): Record<string, number | null> {
+  throw new Error("@elements/store-catalog: availabilityOf() is called through availabilityOfAsync().");
+}
+
+/** @server */
+export async function availabilityOfAsync(variantIds: string[]): Promise<Record<string, number | null>> {
   const known: Record<string, number> = {};
 
   if (hooks.availability && variantIds.length > 0) {
-    Object.assign(known, settle(hooks.availability(variantIds)));
+    Object.assign(known, await hooks.availability(variantIds));
   }
 
   const result: Record<string, number | null> = {};

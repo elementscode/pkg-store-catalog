@@ -1,9 +1,17 @@
 import { test, assert, equal } from "@elements/app";
-import { allVariants, productCards, relatedCards, variantsById } from "./cards";
+import { allVariants, findVariantIds, productCards, relatedCards, variantsById } from "./cards";
 import { saveCollection, setCollectionProducts } from "./collections";
 import { CardSort, PhotoType, ProductStatus } from "./models";
 import { addPhoto } from "./photos";
-import { listOptions, saveProduct, saveVariant, setOptions, setProductStatus, setSpecs } from "./products";
+import {
+  listOptions,
+  listVariants,
+  saveProduct,
+  saveVariant,
+  setOptions,
+  setProductStatus,
+  setSpecs,
+} from "./products";
 import { NO_ID, allowAll, makePhoto, makePot, makeProduct, png, unique } from "./test-catalog";
 
 /* A collection of a pot in two sizes and two colors at $148 to $198, a
@@ -249,6 +257,31 @@ test("cards", () => {
       },
     ]);
     equal(productCards({ productIds: [] }).facets, { options: [], minPriceCents: 0, maxPriceCents: 0 });
+  });
+
+  test("findVariantIds finds variants by product title, option value and SKU, every word of the query", () => {
+    allowAll();
+
+    const mark = unique();
+    const pot = makePot(`Braiser ${mark}`);
+    const draft = saveProduct({ title: `Griddle ${mark}`, priceCents: 9000 });
+    const sku = `ZQ-${unique().toUpperCase()}`;
+    const ids = pot.variants.map((each) => each.id);
+    const griddle = listVariants(draft.id)[0].id;
+
+    saveVariant({ id: ids[3], sku });
+
+    equal(findVariantIds(`braiser ${mark}`), ids, "the title finds every variant, in their order");
+    equal(findVariantIds(`${mark} MOSS`), [ids[0], ids[2]], "an option value, whatever its case");
+    equal(findVariantIds(`moss 5.5 ${mark}`), [ids[2]], "every word must match");
+    equal(findVariantIds(sku.toLowerCase()), [ids[3]], "a SKU");
+    equal(findVariantIds(sku.slice(0, 6)), [ids[3]], "part of a SKU");
+    equal(findVariantIds(`griddle ${mark}`), [griddle], "a draft product's variant is found");
+    equal(findVariantIds(mark).length, 5);
+    equal(findVariantIds(mark, 2), [ids[0], ids[1]], "the limit bounds the answer");
+    equal(findVariantIds(`${mark} porcelain`), []);
+    equal(findVariantIds("   "), []);
+    equal(findVariantIds(`100% ${mark}`), [], "a percent sign is a character, not a wildcard");
   });
 
   test("variantsById names each variant as a cart shows it, and leaves out an unknown id", () => {
