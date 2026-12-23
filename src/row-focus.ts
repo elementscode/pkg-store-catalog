@@ -31,3 +31,31 @@ export function removeRowKeepingFocus(button: HTMLElement, list: string, remove:
     focusFirst(tabbables(beside));
   }
 }
+
+/**
+ * Moves a row of a list up or down and keeps focus in the row. `button` is
+ * the pressed arrow and `move` moves the row in the page's data. An arrow
+ * that brought its row to an end of the list is disabled, and a browser
+ * takes focus away from a button that becomes disabled, so focus goes to
+ * the row's other arrow. The page is not scrolled. It runs in the browser.
+ */
+export async function moveRowKeepingFocus(button: HTMLElement, move: () => void | Promise<void>): Promise<void> {
+  // A move that is saved on the server answers later, so it is waited for.
+  await move();
+  flush();
+
+  if (!button.isConnected) {
+    return;
+  }
+
+  if (!(button as HTMLButtonElement).disabled) {
+    button.focus({ preventScroll: true });
+
+    return;
+  }
+
+  const arrows = button.parentElement?.querySelectorAll<HTMLButtonElement>('button[aria-label^="Move "]') ?? [];
+  const other = Array.from(arrows).find((arrow) => arrow !== button && !arrow.disabled);
+
+  other?.focus({ preventScroll: true });
+}

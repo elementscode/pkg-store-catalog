@@ -44,7 +44,7 @@ import {
   orderPhotos,
   uploadPhotos,
 } from "../../rpc";
-import { removeRowKeepingFocus } from "../../row-focus";
+import { moveRowKeepingFocus, removeRowKeepingFocus } from "../../row-focus";
 
 const PHOTO_TYPES = "image/svg+xml,image/png,image/jpeg,image/webp,image/gif";
 
@@ -996,7 +996,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
                   icon
                   label="Move up"
                   disabled={atEdge(editor.specs, spec, -1)}
-                  onclick={() => moveRow(editor.specs, spec, -1)}
+                  onclick={(event: Event) => moveRowKeepingFocus(event.currentTarget as HTMLElement, () => moveRow(editor.specs, spec, -1))}
                 >
                   <Icon name="chevron-up" />
                 </Button>
@@ -1006,7 +1006,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
                   icon
                   label="Move down"
                   disabled={atEdge(editor.specs, spec, 1)}
-                  onclick={() => moveRow(editor.specs, spec, 1)}
+                  onclick={(event: Event) => moveRowKeepingFocus(event.currentTarget as HTMLElement, () => moveRow(editor.specs, spec, 1))}
                 >
                   <Icon name="chevron-down" />
                 </Button>
@@ -1098,7 +1098,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
                   icon
                   label="Move up"
                   disabled={atEdge(editor.photos, photo, -1)}
-                  onclick={() => onMovePhoto(editor, photo, -1)}
+                  onclick={(event: Event) => moveRowKeepingFocus(event.currentTarget as HTMLElement, () => onMovePhoto(editor, photo, -1))}
                 >
                   <Icon name="chevron-up" />
                 </Button>
@@ -1108,7 +1108,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
                   icon
                   label="Move down"
                   disabled={atEdge(editor.photos, photo, 1)}
-                  onclick={() => onMovePhoto(editor, photo, 1)}
+                  onclick={(event: Event) => moveRowKeepingFocus(event.currentTarget as HTMLElement, () => onMovePhoto(editor, photo, 1))}
                 >
                   <Icon name="chevron-down" />
                 </Button>

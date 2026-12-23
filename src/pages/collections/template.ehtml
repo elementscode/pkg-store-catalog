@@ -20,7 +20,7 @@ import { Textarea } from "@elements/ui/textarea";
 import { Collection, ProductStatus, collectionUrl, statusName } from "../../models";
 import type { CollectionsState } from "../../collections";
 import { deleteCollection, editCollection } from "../../rpc";
-import { removeRowKeepingFocus } from "../../row-focus";
+import { moveRowKeepingFocus, removeRowKeepingFocus } from "../../row-focus";
 
 interface Choice {
   value: string;
@@ -178,15 +178,17 @@ function atEdge(form: CollectionForm, member: CollectionProduct, by: number): bo
   return to < 0 || to >= form.members.length;
 }
 
-function onMove(form: CollectionForm, member: CollectionProduct, by: number): void {
+function onMove(form: CollectionForm, member: CollectionProduct, by: number, button: HTMLElement): void {
   if (atEdge(form, member, by)) {
     return;
   }
 
-  const from = form.members.indexOf(member);
+  moveRowKeepingFocus(button, () => {
+    const from = form.members.indexOf(member);
 
-  form.members.splice(from, 1);
-  form.members.splice(from + by, 0, member);
+    form.members.splice(from, 1);
+    form.members.splice(from + by, 0, member);
+  });
 }
 
 function onRemove(form: CollectionForm, member: CollectionProduct, button: HTMLElement): void {
@@ -437,7 +439,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
                       icon
                       label="Move up"
                       disabled={atEdge(form, member, -1)}
-                      onclick={() => onMove(form, member, -1)}
+                      onclick={(event: Event) => onMove(form, member, -1, event.currentTarget as HTMLElement)}
                     >
                       <Icon name="chevron-up" />
                     </Button>
@@ -447,7 +449,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
                       icon
                       label="Move down"
                       disabled={atEdge(form, member, 1)}
-                      onclick={() => onMove(form, member, 1)}
+                      onclick={(event: Event) => onMove(form, member, 1, event.currentTarget as HTMLElement)}
                     >
                       <Icon name="chevron-down" />
                     </Button>
