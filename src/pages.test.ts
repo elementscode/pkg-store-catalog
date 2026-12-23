@@ -334,7 +334,7 @@ test("store pages", () => {
     equal(filtered.filter.maxPriceCents, 10000);
     equal(filtered.filter.query, undefined);
     equal(filtered.page.total, 0);
-    equal(filtered.page.facets.options.map((option) => option.name), ["Size", "Color"]);
+    equal(filtered.page.facets.options.map((option) => option.name), ["Color"]);
     assert(throws(() => collectionLoad(request({ handle: "no-such-collection" }), RESPONSE)) instanceof NotFoundError);
   });
 
@@ -370,13 +370,18 @@ test("store pages", () => {
     equal(none.page.total, 0);
     equal(blank.query, "");
     equal(blank.page.cards, []);
+    equal(found.collections, [], "a search with products offers no collections");
+    assert(none.collections.length > 0 && none.collections.length <= 8, "no match offers collections");
+    equal(blank.collections, none.collections);
 
     const page = new Search({ data: found }).toHtml();
+    const empty = new Search({ data: none }).toHtml();
 
     assert(page.includes("action='/shop/search'"), "the form searches under the shop path");
     assert(page.includes(`1 product matches`), "the count of matches");
     assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "the match is a card");
-    assert(new Search({ data: none }).toHtml().includes("Nothing matches"), "no match says so");
+    assert(empty.includes("No products match"), "no match says so");
+    assert(empty.includes(`href='/shop/collections/${none.collections[0].handle}'`), "and links to a collection");
     assert(new Search({ data: blank }).toHtml().includes("Search by a product"), "a blank search asks for one");
   });
 

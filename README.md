@@ -219,6 +219,10 @@ status and page are in the address. It links to `collectionsPath`. An app
 that leaves that option out routes the collections page at
 `${path}/collections`, before `${path}/:id`.
 
+The search page with no products to show, before a search and when nothing
+matches, links to up to eight collections that hold a product
+(`SearchData.collections`).
+
 The collections page lists every collection, because a store has few of
 them, and offers up to 2000 products to add to one. Deleting a collection
 asks first in a dialog that names it and says how many products it holds.
@@ -304,5 +308,7 @@ A photo is drawn in a 4 by 5 box with `object-fit: cover`, with its `width`
 and `height` attributes, and with `loading="lazy"` except in the first row of
 a grid and the large photo of a gallery. `<CardBrowser>` is the grid with the
 filter panel and the sort select that the collection and search pages use. A
-change of filter calls the rpc `shopCards` and writes the filter to the page
+facet with more than eight values lists the first eight and every ticked
+one, with a "Show all" button for the rest. A change of filter calls the rpc
+`shopCards` and writes the filter to the page
 address with `history.replaceState`.

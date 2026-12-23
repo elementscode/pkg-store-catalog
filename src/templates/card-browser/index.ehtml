@@ -3,7 +3,15 @@ import { Button } from "@elements/ui/button";
 import { Empty } from "@elements/ui/empty";
 import { Input } from "@elements/ui/input";
 import { NativeSelect } from "@elements/ui/native-select";
-import { CardFacets, CardFilter, CardPage, CardSort, FacetValue, ProductCard } from "../../models";
+import {
+  CardFacets,
+  CardFilter,
+  CardPage,
+  CardSort,
+  FacetOption,
+  FacetValue,
+  ProductCard,
+} from "../../models";
 import { shopCards } from "../../rpc";
 import { filterToQuery } from "../../shop-filter";
 import { ProductGrid } from "../product-grid";
@@ -14,6 +22,9 @@ const SORTS = [
   { value: CardSort.PriceAsc, label: "Price, low to high" },
   { value: CardSort.PriceDesc, label: "Price, high to low" },
 ];
+
+/* How many values of a facet the panel lists before "Show all". */
+const MOST_VALUES = 8;
 
 /** What the shopper has chosen, and the cards that match it. */
 interface BrowserView {
@@ -120,6 +131,16 @@ function onToggle(filter: CardFilter, view: BrowserView, pageSize: number, name:
   refresh(filter, view, pageSize);
 }
 
+/* The values of a facet the panel lists: the first eight and every ticked
+   one, or all of them once the shopper asks for all. */
+function shownValues(option: FacetOption, view: BrowserView, expanded: Record<string, boolean>): FacetValue[] {
+  if (expanded[option.name]) {
+    return option.values;
+  }
+
+  return option.values.filter((value, index) => index < MOST_VALUES || isOn(view, option.name, value.value));
+}
+
 function chosenCount(view: BrowserView): number {
   const ticked = Object.values(view.optionValues).reduce((sum, values) => sum + values.length, 0);
   const prices = [view.min, view.max].filter((text) => text.trim() !== "").length;
@@ -170,6 +191,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
   currency: string = "USD",
   pageSize: number = 24,
   private facets: CardFacets = page.facets,
+  private expanded: Record<string, boolean> = {},
   private view: BrowserView = startView(filter, page),
 )>
   <div class="store-catalog-browser">
@@ -203,7 +225,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
       <fieldset e:for={option of facets.options} class="store-catalog-browser-group">
         <legend class="store-catalog-browser-group-name">{option.name}</legend>
         <ul class="store-catalog-browser-values">
-          <li e:for={value of option.values}>
+          <li e:for={value of shownValues(option, view, expanded)}>
             <button
               type="button"
               class={["store-catalog-browser-value", isOn(view, option.name, value.value) && "is-on"]}
@@ -221,6 +243,15 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
             </button>
           </li>
         </ul>
+        <button
+          e:if={option.values.length > MOST_VALUES}
+          type="button"
+          class="store-catalog-browser-all"
+          aria-expanded={expanded[option.name] ? "true" : "false"}
+          onclick={() => expanded[option.name] = !expanded[option.name]}
+        >
+          {expanded[option.name] ? "Show fewer" : `Show all ${option.values.length}`}
+        </button>
       </fieldset>
 
       <fieldset class="store-catalog-browser-group">

@@ -30,4 +30,67 @@
     margin: 0;
     color: var(--ink-soft);
   }
+
+  /* A search with nothing to show: what to try, then the collections. */
+  .store-catalog-search-none {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--rule);
+  }
+
+  .store-catalog-search-none-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .store-catalog-search-none-title {
+    margin: 0;
+    font-size: var(--text-2xl);
+    line-height: var(--leading-tight);
+    overflow-wrap: anywhere;
+  }
+
+  .store-catalog-search-browse {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .store-catalog-search-browse-title {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .store-catalog-search-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A collection to browse: a pill with a hairline, as a filter value is. */
+  .store-catalog-search-link {
+    display: inline-flex;
+    align-items: center;
+    height: var(--control-height);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-full);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    text-decoration: none;
+  }
+
+  .store-catalog-search-link:hover {
+    border-color: var(--ink);
+  }
 }

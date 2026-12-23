@@ -1,11 +1,15 @@
 import { Request, Response } from "@elements/app";
 import { productCards } from "../../cards";
+import { listCollections } from "../../collections";
 import { authorize, storeCatalogOptions } from "../../configure";
 import { CardFilter, CardPage, StoreCatalogAction } from "../../models";
 import { filterFromQuery } from "../../shop-filter";
 
 /* How many cards a search starts with, and each "Show more" adds. */
 const PAGE_SIZE = 24;
+
+/* The most collections a search with nothing to show links to. */
+const MOST_LINKS = 8;
 
 const NO_CARDS: CardPage = {
   cards: [],
@@ -26,6 +30,18 @@ export interface SearchData {
   filter: CardFilter;
   page: CardPage;
   pageSize: number;
+
+  /**
+   * Collections to browse, in the merchant's order, when the search shows
+   * no products: before a search and when nothing matches. Empty otherwise.
+   */
+  collections: BrowseLink[];
+}
+
+/** A collection a search page with no products links to. */
+export interface BrowseLink {
+  title: string;
+  handle: string;
 }
 
 /**
@@ -42,6 +58,7 @@ export default function load(req: Request, res: Response): SearchData {
   const options = storeCatalogOptions();
   const filter = filterFromQuery(req.query);
   const query = filter.query ?? "";
+  const page = query === "" ? NO_CARDS : productCards({ ...filter, limit: PAGE_SIZE });
 
   return {
     title: query === "" ? "Search" : `Search: ${query}`,
@@ -49,7 +66,16 @@ export default function load(req: Request, res: Response): SearchData {
     currency: options.currency,
     query,
     filter,
-    page: query === "" ? NO_CARDS : productCards({ ...filter, limit: PAGE_SIZE }),
+    page,
     pageSize: PAGE_SIZE,
+    collections: page.total === 0 ? browseLinks() : [],
   };
+}
+
+/* The collections that hold a product, for a search with nothing to show. */
+function browseLinks(): BrowseLink[] {
+  return listCollections()
+    .filter((collection) => collection.productCount > 0)
+    .slice(0, MOST_LINKS)
+    .map((collection) => ({ title: collection.title, handle: collection.handle }));
 }

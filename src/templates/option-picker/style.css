@@ -112,17 +112,4 @@
   .store-catalog-option-value.is-swatch.is-sold-out .store-catalog-option-disc {
     opacity: 0.45;
   }
-
-  /* A value with only a few left carries a small dot at its corner. */
-  .store-catalog-option-value.is-low::before {
-    content: "";
-    position: absolute;
-    top: calc(var(--space-1) * -1);
-    right: calc(var(--space-1) * -1);
-    width: var(--space-2);
-    height: var(--space-2);
-    border: 1px solid var(--bg);
-    border-radius: var(--radius-full);
-    background: var(--warning);
-  }
 }

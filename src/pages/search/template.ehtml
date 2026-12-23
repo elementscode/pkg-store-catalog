@@ -2,13 +2,10 @@ import "./style.css";
 import type { SearchData } from "./index";
 import { Button } from "@elements/ui/button";
 import { Input } from "@elements/ui/input";
+import { collectionUrl } from "../../models";
 import { CardBrowser } from "../../templates/card-browser";
 
 function resultsFor(query: string, total: number): string {
-  if (total === 0) {
-    return `Nothing matches "${query}". Try another word, or a product's SKU.`;
-  }
-
   if (total === 1) {
     return `1 product matches "${query}".`;
   }
@@ -19,7 +16,8 @@ function resultsFor(query: string, total: number): string {
 /**
  * The search page: a field that searches products by title, description,
  * vendor, SKU and spec, and the products that match, with the same filters
- * and orders as a collection. The form loads the page again at
+ * and orders as a collection. A search that matches nothing says what to
+ * try and links to the collections. The form loads the page again at
  * `${shopPath}/search?q=`. data is what load() returns.
  */
 <Search (
@@ -45,10 +43,10 @@ function resultsFor(query: string, total: number): string {
         />
         <Button type="submit" variant="primary" size="lg">Search</Button>
       </form>
-      <p e:if={data.query !== ""} class="store-catalog-search-hint">
+      <p e:if={data.page.total > 0} class="store-catalog-search-hint">
         {resultsFor(data.query, data.page.total)}
       </p>
-      <p e:else class="store-catalog-search-hint">
+      <p e:if={data.query === ""} class="store-catalog-search-hint">
         Search by a product's name, what it is made of, or its SKU.
       </p>
     </header>
@@ -61,5 +59,28 @@ function resultsFor(query: string, total: number): string {
       currency={data.currency}
       pageSize={data.pageSize}
     />
+
+    <section e:else class="store-catalog-search-none">
+      <div e:if={data.query !== ""} class="store-catalog-search-none-text">
+        <h2 class="store-catalog-search-none-title">No products match "{data.query}"</h2>
+        <p class="store-catalog-search-hint">
+          Check the spelling, try one word such as "skillet", or search for a SKU.
+        </p>
+      </div>
+
+      <nav e:if={data.collections.length > 0} class="store-catalog-search-browse" aria-label="Collections">
+        <h2 class="store-catalog-search-browse-title">Browse a collection</h2>
+        <ul class="store-catalog-search-links">
+          <li e:for={collection of data.collections}>
+            <a
+              class="store-catalog-search-link"
+              href={collectionUrl(data.shopPath, collection.handle)}
+            >
+              {collection.title}
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </section>
   </div>
 </Search>

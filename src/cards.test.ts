@@ -240,14 +240,8 @@ test("cards", () => {
     equal(page.total, 1);
     equal(page.facets.minPriceCents, 2400);
     equal(page.facets.maxPriceCents, 19800);
+    // The pot is the only product with sizes, so Size is no facet.
     equal(page.facets.options, [
-      {
-        name: "Size",
-        values: [
-          { value: "3.5 qt", swatch: null, count: 1 },
-          { value: "5.5 qt", swatch: null, count: 1 },
-        ],
-      },
       {
         name: "Color",
         values: [

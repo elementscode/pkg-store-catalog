@@ -110,6 +110,28 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* The line under a long list of values that shows the rest of them. */
+  .store-catalog-browser-all {
+    align-self: flex-start;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .store-catalog-browser-all:hover {
+    background: none;
+    color: var(--ink);
+  }
+
   .store-catalog-browser-range {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

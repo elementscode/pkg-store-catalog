@@ -121,8 +121,12 @@ test("facets", () => {
     equal(facetsOf(kinds.handle), []);
     equal(before.total, 2, "the products are still listed");
 
-    // Each product alone is on one scale, so a list of one of them has it.
-    equal(productCards({ productIds: [units.ids[1]] }).facets.options.map((facet) => facet.name), ["Size"]);
+    // One product alone has nothing to compare its sizes with.
+    equal(productCards({ productIds: [units.ids[1]] }).facets.options, []);
+  });
+
+  test("a size option of the only sized product makes no facet", () => {
+    equal(coherentFacets([row("Size", "Small", 0), row("Size", "Large", 1)], [{ name: "Size", products: 1 }], 1), []);
   });
 
   test("a size option that one sized product lacks makes no facet", () => {

@@ -36,7 +36,9 @@ function onPick(selected: Record<string, string>, option: ProductOption, value: 
  * has a swatch is a disc of its color, and any other is its text.
  * `selected` holds the picked value's id by option id, and a press writes
  * to it. `states` says, by value id, whether a value is sold out or low
- * with the rest of what is picked. A value it leaves out is in stock.
+ * with the rest of what is picked. A value it leaves out is in stock. A
+ * sold out value is struck through, and a low one says so in its title and
+ * to a screen reader.
  */
 <OptionPicker (
   options: ProductOption[],
@@ -58,7 +60,6 @@ function onPick(selected: Record<string, string>, option: ProductOption, value: 
             value.swatch !== null && "is-swatch",
             selected[option.id] === value.id && "is-picked",
             stockOf(states, value) === ValueStock.SoldOut && "is-sold-out",
-            stockOf(states, value) === ValueStock.Low && "is-low",
           ]}
           title={valueTitle(states, value)}
           aria-pressed={selected[option.id] === value.id ? "true" : "false"}

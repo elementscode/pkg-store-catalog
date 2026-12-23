@@ -174,8 +174,9 @@ function valuesOf(rows: FacetRow[]): FacetValue[] {
  *
  * - Every color-like option, whatever a product calls it, is one facet
  *   named "Color", with the color most products come in first.
- * - Any other option is a facet only when every product that has an option
- *   of that kind has this one, and its values are on one scale: all numbers
+ * - Any other option is a facet only when two or more products have an
+ *   option of that kind, every one of them has this one, and its values are
+ *   on one scale: all numbers
  *   of one unit, all letter sizes, or all words. Quarts beside inches, or
  *   "S" beside "10 in", make no facet.
  * - The values of a facet are in the order of their scale: by amount, or
@@ -191,7 +192,7 @@ export function coherentFacets(rows: FacetRow[], coverage: FacetCoverage[], size
 
   for (const each of coverage) {
     const own = rows.filter((row) => !row.colorLike && row.name === each.name);
-    const whole = each.products === sized;
+    const whole = each.products === sized && sized > 1;
     const taken = each.name === COLOR_FACET && colors.length > 1;
 
     if (whole && !taken && own.length > 1 && oneScale(own.map((row) => row.value))) {
