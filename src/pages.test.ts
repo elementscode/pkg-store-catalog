@@ -378,7 +378,7 @@ test("store pages", () => {
     const empty = new Search({ data: none }).toHtml();
 
     assert(page.includes("action='/shop/search'"), "the form searches under the shop path");
-    assert(page.includes(`1 product matches`), "the count of matches");
+    equal(page.split(">1 product<").length - 1, 1, "the count of matches is said once");
     assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "the match is a card");
     assert(empty.includes("No products match"), "no match says so");
     assert(empty.includes(`href='/shop/collections/${none.collections[0].handle}'`), "and links to a collection");
@@ -407,6 +407,11 @@ test("store pages", () => {
     assert(!new Price({ cents: 12800, compareAtCents: 12800 }).toHtml().includes("</s>"), "no markdown, no old price");
     assert(new Price({ cents: 12800, from: true }).toHtml().includes("From $128"), "a range says from");
     assert(new Gallery({ photos: data.photos }).toHtml().includes("Show photo 2 of 2"), "the strip of photos");
+
+    const alone = new Gallery({ photos: data.photos.slice(0, 1) }).toHtml();
+
+    assert(alone.includes("store-catalog-gallery-photo"), "one photo is still the large photo");
+    assert(!alone.includes("store-catalog-gallery-strip"), "one photo has no strip to choose from");
     assert(picker.includes("5.5 qt, sold out"), "the picker marks a sold out value");
     assert(picker.includes("aria-pressed='true'"), "the picker marks the picked value");
     assert(new SpecsTable({ specs: data.specs }).toHtml().includes("<th scope='row'>Material</th>"), "the specs");

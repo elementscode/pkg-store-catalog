@@ -5,18 +5,10 @@ import { Input } from "@elements/ui/input";
 import { collectionUrl } from "../../models";
 import { CardBrowser } from "../../templates/card-browser";
 
-function resultsFor(query: string, total: number): string {
-  if (total === 1) {
-    return `1 product matches "${query}".`;
-  }
-
-  return `${total} products match "${query}".`;
-}
-
 /**
  * The search page: a field that searches products by title, description,
  * vendor, SKU and spec, and the products that match, with the same filters
- * and orders as a collection. A search that matches nothing says what to
+ * and orders as a collection, whose bar says how many match. A search that matches nothing says what to
  * try and links to the collections. The form loads the page again at
  * `${shopPath}/search?q=`. data is what load() returns.
  */
@@ -43,9 +35,6 @@ function resultsFor(query: string, total: number): string {
         />
         <Button type="submit" variant="primary" size="lg">Search</Button>
       </form>
-      <p e:if={data.page.total > 0} class="store-catalog-search-hint">
-        {resultsFor(data.query, data.page.total)}
-      </p>
       <p e:if={data.query === ""} class="store-catalog-search-hint">
         Search by a product's name, what it is made of, or its SKU.
       </p>
