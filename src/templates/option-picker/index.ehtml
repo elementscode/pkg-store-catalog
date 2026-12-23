@@ -71,8 +71,7 @@ function onPick(selected: Record<string, string>, option: ProductOption, value: 
             style={{ background: value.swatch ?? "" }}
           ></span>
           <span e:if={value.swatch !== null} class="sr-only">{valueTitle(states, value)}</span>
-          <span e:else>{value.value}</span>
-          <span e:if={value.swatch === null} class="sr-only">{stockNote(states, value)}</span>
+          <span e:else>{value.value}<span class="sr-only">{stockNote(states, value)}</span></span>
         </button>
       </div>
     </fieldset>
