@@ -235,7 +235,7 @@ test("authorize", () => {
       authorize: async () => {
         await Promise.resolve();
 
-        throw new ForbiddenError("no");
+        throw new ForbiddenError();
       },
     });
 
@@ -244,6 +244,21 @@ test("authorize", () => {
     allowAll();
 
     equal(rowCount(), before);
+  });
+
+  test("a missing hook is refused with how to pass one, and a hook's refusal with no message", () => {
+    configure();
+
+    const missing = throws(() => searchProducts({}));
+
+    configure({}, { authorize: () => false });
+
+    const refused = throws(() => searchProducts({}));
+
+    assert(missing instanceof ForbiddenError);
+    assert(missing.message.includes("pass an authorize function to storeCatalog.configure()"), missing.message);
+    assert(refused instanceof ForbiddenError);
+    assert(!refused.message.includes("storeCatalog.configure"), refused.message);
   });
 
   test("a hook's AuthError passes through, so a signed-out person is sent to sign in", () => {
