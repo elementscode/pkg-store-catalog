@@ -173,8 +173,9 @@ shown. `coherentFacets` in `src/facets.ts` decides:
   `Glaze`, `Finish`), is one facet named `Color`, with the color most
   products come in first. `optionValues: { Color: ["Moss"] }` matches a
   variant with that value of any such option.
-- Any other option is a facet only when every product that has an option
-  without swatches has this one, and its values are on one scale: numbers of
+- Any other option is a facet only when two or more products have an option
+  without swatches, every one of them has this one, and its values are on
+  one scale: numbers of
   one unit (`3.5 qt`, `5.5 qt`), letter sizes (`S`, `M`, `XL`), or words.
   Quarts beside inches, or `S` beside `10 in`, make no facet.
 - Values are in the order of their scale: by amount, `S` before `M` before
