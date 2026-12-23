@@ -1,0 +1,29 @@
+@layer templates {
+  /* The facts of a product, one to a line, with a hairline between lines. */
+  .store-catalog-specs {
+    width: 100%;
+    border-collapse: collapse;
+    border-top: 1px solid var(--rule);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-specs th,
+  .store-catalog-specs td {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--rule);
+    background: none;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .store-catalog-specs th {
+    width: 40%;
+    padding-inline-end: var(--space-4);
+    color: var(--ink-soft);
+    font-weight: var(--weight-regular);
+  }
+
+  .store-catalog-specs td {
+    color: var(--ink);
+  }
+}

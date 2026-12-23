@@ -1,0 +1,381 @@
+import "./style.css";
+import type { CollectionProduct, CollectionsData } from "./index";
+import { Button } from "@elements/ui/button";
+import { Card, CardContent } from "@elements/ui/card";
+import { Field } from "@elements/ui/field";
+import { Icon } from "@elements/ui/icon";
+import { Input } from "@elements/ui/input";
+import { NativeSelect } from "@elements/ui/native-select";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { Textarea } from "@elements/ui/textarea";
+import { Collection, ProductStatus, statusName } from "../../models";
+import { editCollection } from "../../rpc";
+
+interface Choice {
+  value: string;
+  label: string;
+}
+
+/** The collections on the page, and the ids of each one's products in order. */
+interface Shown {
+  collections: Collection[];
+  members: Record<string, string[]>;
+}
+
+/**
+ * The collection being added, or with an id, the collection being changed.
+ * members are its products in order, and adding is the product picked to
+ * add next.
+ */
+interface CollectionForm {
+  id: string;
+  title: string;
+  handle: string;
+  description: string;
+  members: CollectionProduct[];
+  adding: string;
+  note: string;
+  failed: boolean;
+  saving: boolean;
+}
+
+function blankForm(): CollectionForm {
+  return {
+    id: "",
+    title: "",
+    handle: "",
+    description: "",
+    members: [],
+    adding: "",
+    note: "",
+    failed: false,
+    saving: false,
+  };
+}
+
+function collectionCount(shown: Shown): string {
+  if (shown.collections.length === 1) {
+    return "1 collection";
+  }
+
+  return `${shown.collections.length} collections`;
+}
+
+function hasNone(shown: Shown): boolean {
+  return shown.collections.length === 0;
+}
+
+function formTitle(form: CollectionForm): string {
+  if (form.id !== "") {
+    return "Change a collection";
+  }
+
+  return "Add a collection";
+}
+
+function noteClass(form: CollectionForm): string {
+  if (form.failed) {
+    return "store-catalog-collections-note is-failed";
+  }
+
+  return "store-catalog-collections-note";
+}
+
+/* A product's name in a list. One that is not on sale says so. */
+function productLabel(product: CollectionProduct): string {
+  if (product.status === ProductStatus.Active) {
+    return product.title;
+  }
+
+  return `${product.title} (${statusName(product.status)})`;
+}
+
+/* The products of a collection, in its order. */
+function membersOf(ids: string[], products: CollectionProduct[]): CollectionProduct[] {
+  const members: CollectionProduct[] = [];
+
+  for (const id of ids) {
+    const product = products.find((each) => each.id === id);
+
+    if (product) {
+      members.push(product);
+    }
+  }
+
+  return members;
+}
+
+/* The products that are not in the collection yet. */
+function addChoices(form: CollectionForm, products: CollectionProduct[]): Choice[] {
+  const choices: Choice[] = [{ value: "", label: "Pick a product" }];
+
+  for (const product of products) {
+    if (!form.members.some((member) => member.id === product.id)) {
+      choices.push({ value: product.id, label: productLabel(product) });
+    }
+  }
+
+  return choices;
+}
+
+/* Whether a product is already first (by -1) or last (by 1) of the collection. */
+function atEdge(form: CollectionForm, member: CollectionProduct, by: number): boolean {
+  const to = form.members.indexOf(member) + by;
+
+  return to < 0 || to >= form.members.length;
+}
+
+function onMove(form: CollectionForm, member: CollectionProduct, by: number): void {
+  if (atEdge(form, member, by)) {
+    return;
+  }
+
+  const from = form.members.indexOf(member);
+
+  form.members.splice(from, 1);
+  form.members.splice(from + by, 0, member);
+}
+
+function onRemove(form: CollectionForm, member: CollectionProduct): void {
+  form.members.splice(form.members.indexOf(member), 1);
+}
+
+function onAdd(form: CollectionForm, products: CollectionProduct[]): void {
+  const product = products.find((each) => each.id === form.adding);
+
+  if (product) {
+    form.members.push(product);
+  }
+
+  form.adding = "";
+}
+
+/* Puts a collection in the form, with its products in order. */
+function show(
+  form: CollectionForm,
+  collection: Collection,
+  shown: Shown,
+  data: CollectionsData,
+): void {
+  form.id = collection.id;
+  form.title = collection.title;
+  form.handle = collection.handle;
+  form.description = collection.description;
+  form.members = membersOf(shown.members[collection.id] ?? [], data.products);
+  form.adding = "";
+}
+
+function onEdit(
+  form: CollectionForm,
+  collection: Collection,
+  shown: Shown,
+  data: CollectionsData,
+): void {
+  show(form, collection, shown, data);
+  form.note = "";
+  form.failed = false;
+}
+
+function onNew(form: CollectionForm): void {
+  Object.assign(form, blankForm());
+}
+
+function textOrUndefined(text: string): string | undefined {
+  const trimmed = text.trim();
+
+  if (trimmed === "") {
+    return undefined;
+  }
+
+  return trimmed;
+}
+
+/* The collection a save wrote: the one with the form's id, or for a new
+   collection the one the page did not have before. */
+function savedCollection(
+  form: CollectionForm,
+  before: Collection[],
+  after: Collection[],
+): Collection | undefined {
+  if (form.id !== "") {
+    return after.find((each) => each.id === form.id);
+  }
+
+  return after.find((each) => !before.some((old) => old.id === each.id));
+}
+
+/* Saves the form, shows every collection as it is now, and keeps the saved
+   collection in the form. */
+function onSave(form: CollectionForm, shown: Shown, data: CollectionsData): void {
+  form.note = "";
+  form.failed = false;
+  form.saving = true;
+
+  try {
+    const state = editCollection({
+      id: textOrUndefined(form.id),
+      title: form.title,
+      handle: textOrUndefined(form.handle),
+      description: form.description,
+      productIds: form.members.map((member) => member.id),
+    });
+
+    const saved = savedCollection(form, shown.collections, state.collections);
+
+    shown.collections = state.collections;
+    shown.members = state.members;
+
+    if (saved) {
+      show(form, saved, shown, data);
+    }
+
+    form.note = "Saved.";
+  } catch (e) {
+    form.note = (e as Error).message;
+    form.failed = true;
+  }
+
+  form.saving = false;
+}
+
+/**
+ * The collections: each with its handle and its number of products, and a
+ * form that adds a collection or changes one and the order of its products.
+ * data is what load() returns.
+ */
+<Collections (
+  data: CollectionsData,
+  private shown: Shown = {
+    collections: data.state.collections,
+    members: data.state.members,
+  },
+  private form: CollectionForm = blankForm(),
+)>
+  <div class="store-catalog-collections stack is-xl">
+    <header class="cluster is-lg justify-between items-end">
+      <div class="stack is-xs">
+        <p class="eyebrow">
+          <a class="link-action" href={data.path}>All products</a>
+        </p>
+        <h1>Collections</h1>
+        <p class="lede">{collectionCount(shown)}</p>
+      </div>
+
+      <Button onclick={() => onNew(form)}>
+        <Icon name="plus" />
+        New collection
+      </Button>
+    </header>
+
+    <div class="store-catalog-collections-columns">
+      <div class="stack is-md">
+        <Table label="Collections">
+          <table>
+            <thead>
+              <tr>
+                <TableHead>Collection</TableHead>
+                <TableHead>Handle</TableHead>
+                <TableHead align="end">Products</TableHead>
+                <TableHead align="end">
+                  <span class="sr-only">Edit</span>
+                </TableHead>
+              </tr>
+            </thead>
+            <tbody>
+              <tr e:for={collection of shown.collections}>
+                <TableCell wrap>{collection.title}</TableCell>
+                <TableCell class="store-catalog-collections-handle">{collection.handle}</TableCell>
+                <TableCell align="end">{collection.productCount}</TableCell>
+                <TableCell align="end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onclick={() => onEdit(form, collection, shown, data)}
+                  >
+                    Edit
+                  </Button>
+                </TableCell>
+              </tr>
+            </tbody>
+          </table>
+        </Table>
+
+        <p e:if={hasNone(shown)} class="store-catalog-collections-none">
+          No collections yet. Add one with the form.
+        </p>
+      </div>
+
+      <Card title={formTitle(form)}>
+        <CardContent>
+          <form class="store-catalog-collections-form" onsubmit={() => onSave(form, shown, data)}>
+            <Field label="Title">
+              <Input name="title" value={form.title} placeholder="Cookware" />
+            </Field>
+
+            <Field label="Handle" description="Left empty, it is made from the title.">
+              <Input name="handle" value={form.handle} placeholder="cookware" />
+            </Field>
+
+            <Field label="Description">
+              <Textarea name="description" value={form.description} rows={3} />
+            </Field>
+
+            <p class="store-catalog-collections-label">
+              Products, in the order the store shows them
+            </p>
+
+            <ol class="store-catalog-collections-members">
+              <li e:for={member of form.members} class="store-catalog-collections-member">
+                <span class="store-catalog-collections-member-title">{productLabel(member)}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move up"
+                  disabled={atEdge(form, member, -1)}
+                  onclick={() => onMove(form, member, -1)}
+                >
+                  <Icon name="chevron-up" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move down"
+                  disabled={atEdge(form, member, 1)}
+                  onclick={() => onMove(form, member, 1)}
+                >
+                  <Icon name="chevron-down" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Remove from the collection"
+                  onclick={() => onRemove(form, member)}
+                >
+                  <Icon name="trash" />
+                </Button>
+              </li>
+            </ol>
+
+            <div class="store-catalog-collections-add">
+              <NativeSelect
+                name="adding"
+                value={form.adding}
+                options={addChoices(form, data.products)}
+                aria-label="Product to add"
+              />
+              <Button onclick={() => onAdd(form, data.products)}>Add</Button>
+            </div>
+
+            <div class="store-catalog-collections-foot">
+              <Button type="submit" variant="primary" loading={form.saving}>Save collection</Button>
+              <p class={noteClass(form)} role="status">{form.note}</p>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+</Collections>

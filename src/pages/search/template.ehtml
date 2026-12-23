@@ -1,0 +1,65 @@
+import "./style.css";
+import type { SearchData } from "./index";
+import { Button } from "@elements/ui/button";
+import { Input } from "@elements/ui/input";
+import { CardBrowser } from "../../templates/card-browser";
+
+function resultsFor(query: string, total: number): string {
+  if (total === 0) {
+    return `Nothing matches "${query}". Try another word, or a product's SKU.`;
+  }
+
+  if (total === 1) {
+    return `1 product matches "${query}".`;
+  }
+
+  return `${total} products match "${query}".`;
+}
+
+/**
+ * The search page: a field that searches products by title, description,
+ * vendor, SKU and spec, and the products that match, with the same filters
+ * and orders as a collection. The form loads the page again at
+ * `${shopPath}/search?q=`. data is what load() returns.
+ */
+<Search (
+  data: SearchData,
+  private form: { q: string } = { q: data.query },
+)>
+  <div class="store-catalog-search">
+    <header class="store-catalog-search-head">
+      <h1 class="store-catalog-search-title">Search</h1>
+      <form
+        class="store-catalog-search-form"
+        role="search"
+        method="get"
+        action={`${data.shopPath}/search`}
+      >
+        <Input
+          type="search"
+          name="q"
+          size="lg"
+          aria-label="Search products"
+          placeholder="Search products"
+          value={form.q}
+        />
+        <Button type="submit" variant="primary" size="lg">Search</Button>
+      </form>
+      <p e:if={data.query !== ""} class="store-catalog-search-hint">
+        {resultsFor(data.query, data.page.total)}
+      </p>
+      <p e:else class="store-catalog-search-hint">
+        Search by a product's name, what it is made of, or its SKU.
+      </p>
+    </header>
+
+    <CardBrowser
+      e:if={data.page.total > 0}
+      filter={data.filter}
+      page={data.page}
+      shopPath={data.shopPath}
+      currency={data.currency}
+      pageSize={data.pageSize}
+    />
+  </div>
+</Search>

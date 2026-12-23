@@ -1,0 +1,168 @@
+@layer templates {
+  /* A list of products with the panel that filters it. On a phone the
+     panel opens under a Filter button. On a wide screen it stands to the
+     left of the grid. */
+  .store-catalog-browser {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  /* The line above the grid: how many products, and the order. */
+  .store-catalog-browser-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .store-catalog-browser-count {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .store-catalog-browser-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .store-catalog-browser-panel {
+    display: none;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .store-catalog-browser-panel.is-open {
+    display: flex;
+  }
+
+  .store-catalog-browser-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .store-catalog-browser-group-name {
+    padding: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    color: var(--ink);
+  }
+
+  .store-catalog-browser-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* One value of an option: a button that is ticked or not. Ticked, its
+     hairline takes the ink color, and nothing changes size. */
+  .store-catalog-browser-value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--control-height-sm);
+    min-height: 0;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-full);
+    background: var(--bg);
+    box-shadow: none;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+    cursor: pointer;
+  }
+
+  .store-catalog-browser-value:hover {
+    border-color: var(--ink-soft);
+    background: var(--bg);
+  }
+
+  .store-catalog-browser-value.is-on {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .store-catalog-browser-disc {
+    width: var(--space-3);
+    height: var(--space-3);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-full);
+  }
+
+  .store-catalog-browser-value-count {
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .store-catalog-browser-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+
+  /* The grid dims while new cards load and keeps its place. */
+  .store-catalog-browser-results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+    min-width: 0;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .store-catalog-browser-results.is-loading {
+    opacity: 0.5;
+  }
+
+  /* The line a refused request is written on. It keeps its height empty. */
+  .store-catalog-browser-error {
+    min-height: 1lh;
+    margin: 0;
+    color: var(--danger-ink);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-browser-more {
+    display: flex;
+    justify-content: center;
+  }
+
+  @media (min-width: 60rem) {
+    .store-catalog-browser {
+      grid-template-columns: 14rem minmax(0, 1fr);
+      column-gap: var(--space-12);
+      align-items: start;
+    }
+
+    .store-catalog-browser-bar {
+      grid-column: 1 / -1;
+    }
+
+    .store-catalog-browser-panel,
+    .store-catalog-browser-panel.is-open {
+      display: flex;
+    }
+
+    .store-catalog-browser-toggle {
+      display: none;
+    }
+  }
+}

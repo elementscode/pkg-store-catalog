@@ -1,0 +1,72 @@
+import { NotFoundError, Request, Response } from "@elements/app";
+import { relatedCards } from "../../cards";
+import { firstCollectionOf } from "../../collections";
+import { authorize, availabilityOf, storeCatalogOptions } from "../../configure";
+import {
+  Collection,
+  Photo,
+  Product,
+  ProductCard,
+  ProductOption,
+  ProductStatus,
+  Spec,
+  StoreCatalogAction,
+  Variant,
+} from "../../models";
+import { findProductByHandle, productDetail } from "../../products";
+
+/**
+ * What a product's page shows. availability is how many of each variant can
+ * be bought, by variant id, with null for a variant nothing counts.
+ * collection is the first collection the product is in, for the trail above
+ * the title, and related are other products of it.
+ */
+export interface ProductData {
+  title: string;
+  shopPath: string;
+  currency: string;
+  lowStockAt: number;
+  product: Product;
+  options: ProductOption[];
+  variants: Variant[];
+  specs: Spec[];
+  photos: Photo[];
+  availability: Record<string, number | null>;
+  collection: Collection | null;
+  related: ProductCard[];
+}
+
+/**
+ * Loads a product's page for `req.params.handle`. A product that is not
+ * active is not found. It has a route's signature, so it can call
+ * redirect(), throw a not-found error, or set a status, cookie or header.
+ *
+ * @server
+ */
+export default function load(req: Request, res: Response): ProductData {
+  authorize(StoreCatalogAction.Shop);
+
+  const options = storeCatalogOptions();
+  const product = findProductByHandle(req.params.handle);
+
+  if (product.status !== ProductStatus.Active) {
+    throw new NotFoundError(`No product has the handle ${req.params.handle}.`);
+  }
+
+  const detail = productDetail(product.id);
+
+  return {
+    title: product.title,
+    shopPath: options.shopPath,
+    currency: options.currency,
+    lowStockAt: options.lowStockAt,
+    product,
+    options: detail.options,
+    variants: detail.variants,
+    specs: detail.specs,
+    photos: detail.photos,
+    availability: availabilityOf(detail.variants.map((variant) => variant.id)),
+    collection: firstCollectionOf(product.id) ?? null,
+    related: relatedCards(product.id, 4),
+  };
+}

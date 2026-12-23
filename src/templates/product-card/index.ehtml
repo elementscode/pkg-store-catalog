@@ -1,0 +1,65 @@
+import "./style.css";
+import { ProductCard as Card } from "../../models";
+import { Price } from "../price";
+
+function loadingOf(eager: boolean): "eager" | "lazy" {
+  return eager ? "eager" : "lazy";
+}
+
+/**
+ * A product as a grid shows it: the photo, with the second photo while the
+ * pointer is on the card, the title, the price and its colors. `href` is
+ * the product's page. `eager` loads the photo at once, for a card at the
+ * top of a page.
+ */
+<ProductCard (
+  card: Card,
+  href: string,
+  currency: string = "USD",
+  eager: boolean = false,
+)>
+  <article class="store-catalog-card">
+    <a class="store-catalog-card-link" {href}>
+      <div class="store-catalog-card-media">
+        <img
+          e:if={card.photos.length > 0}
+          class="store-catalog-card-photo"
+          src={card.photos[0].url}
+          alt={card.photos[0].alt}
+          width={card.photos[0].width}
+          height={card.photos[0].height}
+          loading={loadingOf(eager)}
+          decoding="async"
+        >
+        <img
+          e:if={card.photos.length > 1}
+          class="store-catalog-card-photo is-second"
+          src={card.photos[1].url}
+          alt=""
+          width={card.photos[1].width}
+          height={card.photos[1].height}
+          loading="lazy"
+          decoding="async"
+        >
+      </div>
+      <h3 class="store-catalog-card-title">{card.title}</h3>
+    </a>
+    <Price
+      class="store-catalog-card-price"
+      cents={card.priceFromCents}
+      compareAtCents={card.compareAtFromCents}
+      {currency}
+      from={card.priceFromCents !== card.priceToCents}
+    />
+    <ul e:if={card.swatches.length > 1} class="store-catalog-card-swatches" aria-label="Colors">
+      <li
+        e:for={swatch of card.swatches}
+        class="store-catalog-card-swatch"
+        style={{ background: swatch.swatch }}
+        title={swatch.value}
+      >
+        <span class="sr-only">{swatch.value}</span>
+      </li>
+    </ul>
+  </article>
+</ProductCard>

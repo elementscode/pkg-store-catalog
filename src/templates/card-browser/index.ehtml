@@ -1,0 +1,284 @@
+import "./style.css";
+import { Button } from "@elements/ui/button";
+import { Empty } from "@elements/ui/empty";
+import { Input } from "@elements/ui/input";
+import { NativeSelect } from "@elements/ui/native-select";
+import { CardFacets, CardFilter, CardPage, CardSort, FacetValue, ProductCard } from "../../models";
+import { shopCards } from "../../rpc";
+import { filterToQuery } from "../../shop-filter";
+import { ProductGrid } from "../product-grid";
+
+const SORTS = [
+  { value: CardSort.Featured, label: "Featured" },
+  { value: CardSort.Newest, label: "Newest" },
+  { value: CardSort.PriceAsc, label: "Price, low to high" },
+  { value: CardSort.PriceDesc, label: "Price, high to low" },
+];
+
+/** What the shopper has chosen, and the cards that match it. */
+interface BrowserView {
+  cards: ProductCard[];
+  total: number;
+  sort: string;
+  optionValues: Record<string, string[]>;
+  min: string;
+  max: string;
+  open: boolean;
+  loading: boolean;
+  error: string;
+}
+
+function unitsOf(cents: number | undefined): string {
+  return cents === undefined ? "" : String(cents / 100);
+}
+
+function startView(filter: CardFilter, page: CardPage): BrowserView {
+  return {
+    cards: page.cards,
+    total: page.total,
+    sort: filter.sort ?? CardSort.Featured,
+    optionValues: filter.optionValues ?? {},
+    min: unitsOf(filter.minPriceCents),
+    max: unitsOf(filter.maxPriceCents),
+    open: false,
+    loading: false,
+    error: "",
+  };
+}
+
+/* A typed amount as cents, or undefined for an empty or unreadable one. */
+function centsOf(text: string): number | undefined {
+  const amount = Number(text);
+
+  if (text.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+    return undefined;
+  }
+
+  return Math.round(amount * 100);
+}
+
+/* The page's own filter, its collection or search, with what the shopper
+   has chosen in the panel. */
+function chosenFilter(filter: CardFilter, view: BrowserView): CardFilter {
+  return {
+    collectionHandle: filter.collectionHandle,
+    query: filter.query,
+    productIds: filter.productIds,
+    sort: view.sort as CardSort,
+    optionValues: view.optionValues,
+    minPriceCents: centsOf(view.min),
+    maxPriceCents: centsOf(view.max),
+  };
+}
+
+/* Loads the first page of what is chosen and writes the choice to the
+   address, so the page can be shared and reloaded. */
+function refresh(filter: CardFilter, view: BrowserView, pageSize: number): void {
+  const chosen = chosenFilter(filter, view);
+
+  view.loading = true;
+
+  try {
+    const page = shopCards({ ...chosen, limit: pageSize, offset: 0 });
+
+    view.cards = page.cards;
+    view.total = page.total;
+    view.error = "";
+    history.replaceState(history.state, "", `${location.pathname}${filterToQuery(chosen)}`);
+  } catch (e) {
+    view.error = (e as Error).message;
+  }
+
+  view.loading = false;
+}
+
+function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
+  view.loading = true;
+
+  try {
+    const page = shopCards({ ...chosenFilter(filter, view), limit: pageSize, offset: view.cards.length });
+
+    view.cards = [...view.cards, ...page.cards];
+    view.total = page.total;
+    view.error = "";
+  } catch (e) {
+    view.error = (e as Error).message;
+  }
+
+  view.loading = false;
+}
+
+function isOn(view: BrowserView, name: string, value: string): boolean {
+  return (view.optionValues[name] ?? []).includes(value);
+}
+
+function onToggle(filter: CardFilter, view: BrowserView, pageSize: number, name: string, value: string): void {
+  const ticked = view.optionValues[name] ?? [];
+  const next = isOn(view, name, value) ? ticked.filter((each) => each !== value) : [...ticked, value];
+
+  view.optionValues = { ...view.optionValues, [name]: next };
+  refresh(filter, view, pageSize);
+}
+
+function chosenCount(view: BrowserView): number {
+  const ticked = Object.values(view.optionValues).reduce((sum, values) => sum + values.length, 0);
+  const prices = [view.min, view.max].filter((text) => text.trim() !== "").length;
+
+  return ticked + prices;
+}
+
+function onClear(filter: CardFilter, view: BrowserView, pageSize: number): void {
+  view.optionValues = {};
+  view.min = "";
+  view.max = "";
+  refresh(filter, view, pageSize);
+}
+
+function countText(view: BrowserView): string {
+  if (view.total === 1) {
+    return "1 product";
+  }
+
+  return `${view.total} products`;
+}
+
+function toggleText(view: BrowserView): string {
+  if (chosenCount(view) === 0) {
+    return "Filter";
+  }
+
+  return `Filter (${chosenCount(view)})`;
+}
+
+function valueLabel(view: BrowserView, name: string, value: FacetValue): string {
+  const state = isOn(view, name, value.value) ? "shown" : "not shown";
+
+  return `${name} ${value.value}, ${value.count} products, ${state}`;
+}
+
+/**
+ * A grid of product cards with a panel that filters it by option value and
+ * by price, and a select that orders it. A change loads the matching cards
+ * without loading the page again, and writes the choice to the address.
+ * `filter` is the page's own filter, its collection or search, with what
+ * the address already chose, and `page` is the first page of its cards.
+ */
+<CardBrowser (
+  filter: CardFilter,
+  page: CardPage,
+  shopPath: string = "",
+  currency: string = "USD",
+  pageSize: number = 24,
+  private facets: CardFacets = page.facets,
+  private view: BrowserView = startView(filter, page),
+)>
+  <div class="store-catalog-browser">
+    <div class="store-catalog-browser-bar">
+      <p class="store-catalog-browser-count" aria-live="polite">{countText(view)}</p>
+      <div class="store-catalog-browser-tools">
+        <Button
+          class="store-catalog-browser-toggle"
+          size="sm"
+          aria-expanded={view.open ? "true" : "false"}
+          onclick={() => view.open = !view.open}
+        >
+          {toggleText(view)}
+        </Button>
+        <NativeSelect
+          size="sm"
+          name="sort"
+          aria-label="Sort"
+          value={view.sort}
+          options={SORTS}
+          onchange={() => refresh(filter, view, pageSize)}
+        />
+      </div>
+    </div>
+
+    <form
+      class={["store-catalog-browser-panel", view.open && "is-open"]}
+      aria-label="Filters"
+      onsubmit={() => refresh(filter, view, pageSize)}
+    >
+      <fieldset e:for={option of facets.options} class="store-catalog-browser-group">
+        <legend class="store-catalog-browser-group-name">{option.name}</legend>
+        <ul class="store-catalog-browser-values">
+          <li e:for={value of option.values}>
+            <button
+              type="button"
+              class={["store-catalog-browser-value", isOn(view, option.name, value.value) && "is-on"]}
+              aria-pressed={isOn(view, option.name, value.value) ? "true" : "false"}
+              aria-label={valueLabel(view, option.name, value)}
+              onclick={() => onToggle(filter, view, pageSize, option.name, value.value)}
+            >
+              <span
+                e:if={value.swatch !== null}
+                class="store-catalog-browser-disc"
+                style={{ background: value.swatch ?? "" }}
+              ></span>
+              <span>{value.value}</span>
+              <span class="store-catalog-browser-value-count">{value.count}</span>
+            </button>
+          </li>
+        </ul>
+      </fieldset>
+
+      <fieldset class="store-catalog-browser-group">
+        <legend class="store-catalog-browser-group-name">Price</legend>
+        <div class="store-catalog-browser-range">
+          <Input
+            type="number"
+            size="sm"
+            name="min"
+            aria-label="Lowest price"
+            inputmode="decimal"
+            min="0"
+            placeholder={unitsOf(facets.minPriceCents)}
+            value={view.min}
+            onchange={() => refresh(filter, view, pageSize)}
+          />
+          <span>to</span>
+          <Input
+            type="number"
+            size="sm"
+            name="max"
+            aria-label="Highest price"
+            inputmode="decimal"
+            min="0"
+            placeholder={unitsOf(facets.maxPriceCents)}
+            value={view.max}
+            onchange={() => refresh(filter, view, pageSize)}
+          />
+        </div>
+      </fieldset>
+
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={chosenCount(view) === 0}
+        onclick={() => onClear(filter, view, pageSize)}
+      >
+        Clear filters
+      </Button>
+    </form>
+
+    <div class={["store-catalog-browser-results", view.loading && "is-loading"]}>
+      <ProductGrid e:if={view.cards.length > 0} cards={view.cards} {shopPath} {currency} columns={3} />
+      <Empty
+        e:else
+        title="No products match"
+        description="Change a filter or clear them to see more."
+      />
+      <p class="store-catalog-browser-error" role="alert">{view.error}</p>
+      <div class="store-catalog-browser-more">
+        <Button
+          e:if={view.cards.length < view.total}
+          loading={view.loading}
+          onclick={() => onMore(filter, view, pageSize)}
+        >
+          Show more
+        </Button>
+      </div>
+    </div>
+  </div>
+</CardBrowser>

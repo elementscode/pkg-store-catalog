@@ -1,0 +1,20 @@
+import "./style.css";
+import { Spec } from "../../models";
+
+/**
+ * The specs of a product as a table: the name of each on the left and its
+ * value on the right.
+ */
+<SpecsTable (
+  specs: Spec[],
+  label: string = "Specifications",
+)>
+  <table class="store-catalog-specs" aria-label={label}>
+    <tbody>
+      <tr e:for={spec of specs}>
+        <th scope="row">{spec.name}</th>
+        <td>{spec.value}</td>
+      </tr>
+    </tbody>
+  </table>
+</SpecsTable>

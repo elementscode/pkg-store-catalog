@@ -1,0 +1,30 @@
+@layer templates {
+  .store-catalog-collection {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+  }
+
+  .store-catalog-collection-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-width: var(--container-prose);
+  }
+
+  .store-catalog-collection-title {
+    margin: 0;
+    font-size: clamp(var(--text-3xl), 5vw, var(--text-5xl));
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .store-catalog-collection-description {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-lg);
+    line-height: var(--leading-relaxed);
+    text-wrap: pretty;
+  }
+}

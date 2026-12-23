@@ -1,4 +1,4 @@
-import { Sql, ValidationError, db, sql } from "@elements/app";
+import { NotFoundError, Sql, ValidationError, db, sql } from "@elements/app";
 import { storeCatalogOptions } from "./configure";
 import {
   CardPhoto,
@@ -24,6 +24,8 @@ import { listPhotos } from "./photos";
 const HANDLE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const SWATCH = /^#[0-9a-f]{6}$/;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* The columns of a product, for every query that returns one. */
 function productColumns(): Sql {
@@ -124,6 +126,11 @@ function freeSku(base: string, variantId: string | null): string {
 
 /** @server */
 export function findProduct(id: string): Product {
+  // Text that is not an id, such as a mistyped address, names no product.
+  if (!UUID.test(id)) {
+    throw new NotFoundError("No product has that id.");
+  }
+
   return db.query<Product>`
     select ${productColumns()}
     from storeCatalog.products p

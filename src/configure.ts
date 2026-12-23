@@ -20,17 +20,26 @@ export interface StoreCatalogOptions {
 
   /** The currency every price is written in. */
   currency?: string;
+
+  /**
+   * A variant with this many or fewer left is shown as low in stock, with
+   * the number. It applies only to variants the `availability` hook counts.
+   */
+  lowStockAt?: number;
 }
 
 /** Functions the app passes to the catalog. */
 export interface StoreCatalogHooks {
   /**
    * Decides whether the current session may take an action in the catalog.
-   * It throws to refuse. Every page's load, every `@rpc` function and the
-   * photo route call it first with the action they perform. With no
-   * `authorize` passed, they refuse.
+   * It allows the action only by returning `true`. Anything else it returns
+   * refuses, and so does a throw. It may throw `AuthError` to send a
+   * signed-out person to sign in. Every page's load, every `@rpc` function
+   * and the photo route call it first with the action they perform. With no
+   * `authorize` passed, they refuse. The store's own pages pass `Shop`: an
+   * app that lets signed-out visitors shop returns `true` for it.
    */
-  authorize?: (action: StoreCatalogAction) => unknown;
+  authorize?: (action: StoreCatalogAction) => boolean | Promise<boolean>;
 
   /**
    * Returns how many of each variant can be bought now, by variant id. A
@@ -45,6 +54,7 @@ const DEFAULTS: Required<StoreCatalogOptions> = {
   shopPath: "",
   photoPath: "/photos",
   currency: "USD",
+  lowStockAt: 5,
 };
 
 let options: Required<StoreCatalogOptions> = DEFAULTS;
@@ -84,21 +94,20 @@ export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
 }
 
 /**
- * Throws unless the app's `authorize` hook allows the current session to
- * take the action. The hook's answer is waited for, so a hook that reads
+ * Throws unless the app's `authorize` hook returns `true` for the action.
+ * No hook, and any other answer, refuses. The hook's answer is waited for,
+ * so a hook that reads
  * the user's roles from the database refuses before anything is loaded or
  * written.
  *
  * @server
  */
 export function authorize(action: StoreCatalogAction): void {
-  if (!hooks.authorize) {
+  if (settle(hooks.authorize?.(action)) !== true) {
     throw new ForbiddenError(
-      "@elements/store-catalog: pass an authorize function to storeCatalog.configure() to allow access.",
+      "@elements/store-catalog: pass an authorize function that returns true to storeCatalog.configure() to allow access.",
     );
   }
-
-  settle(hooks.authorize(action));
 }
 
 /**

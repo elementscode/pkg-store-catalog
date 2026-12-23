@@ -1,0 +1,30 @@
+import "./style.css";
+import { ProductCard as Card, productUrl } from "../../models";
+import { ProductCard } from "../product-card";
+
+/* The cards of the first row load their photos at once. The rest load as
+   the shopper scrolls to them. */
+const EAGER = 4;
+
+/**
+ * A grid of product cards. `shopPath` is where the app routes the store's
+ * pages, and each card links to its product under it. `columns` is how many
+ * cards a wide screen has across: 4, or 3 beside a filter panel.
+ */
+<ProductGrid (
+  cards: Card[],
+  shopPath: string = "",
+  currency: string = "USD",
+  columns: 3 | 4 = 4,
+)>
+  <ul class={["store-catalog-grid", columns === 4 && "is-four"]}>
+    <li e:for={card of cards}>
+      <ProductCard
+        {card}
+        href={productUrl(shopPath, card.handle)}
+        {currency}
+        eager={cards.indexOf(card) < EAGER}
+      />
+    </li>
+  </ul>
+</ProductGrid>

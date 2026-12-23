@@ -1,0 +1,170 @@
+@layer templates {
+  .store-catalog-product {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+  }
+
+  /* The trail above the product: the store, then its collection. */
+  .store-catalog-product-trail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    color: var(--ink-dim);
+  }
+
+  .store-catalog-product-trail a {
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+
+  .store-catalog-product-trail a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .store-catalog-product-trail li + li::before {
+    content: "/";
+    margin-inline-end: var(--space-2);
+  }
+
+  /* The photos, and beside them on a wide screen what the shopper reads
+     and picks. */
+  .store-catalog-product-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .store-catalog-product-info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .store-catalog-product-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .store-catalog-product-title {
+    margin: 0;
+    font-size: clamp(var(--text-3xl), 4vw, var(--text-4xl));
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+  }
+
+  .store-catalog-product-price {
+    font-size: var(--text-xl);
+  }
+
+  /* The stock of the picked variant: a dot and a few words. */
+  .store-catalog-product-stock {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+  }
+
+  .store-catalog-product-stock::before {
+    content: "";
+    width: var(--space-2);
+    height: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--success);
+  }
+
+  .store-catalog-product-stock.is-low::before {
+    background: var(--warning);
+  }
+
+  .store-catalog-product-stock.is-sold-out::before {
+    background: var(--ink-faint);
+  }
+
+  /* The quantity and the add button on one line. The button takes what the
+     quantity leaves. */
+  .store-catalog-product-buy {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .store-catalog-product-quantity {
+    width: 8.5rem;
+  }
+
+  /* What the page says after an add. The line keeps its height empty, so
+     the description under it does not move. */
+  .store-catalog-product-note {
+    min-height: 1lh;
+    margin: calc(var(--space-3) * -1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+  }
+
+  .store-catalog-product-note.is-error {
+    color: var(--danger-ink);
+  }
+
+  .store-catalog-product-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--rule);
+  }
+
+  .store-catalog-product-section h2,
+  .store-catalog-product-related h2 {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .store-catalog-product-description p {
+    margin: 0;
+    color: var(--ink);
+    line-height: var(--leading-relaxed);
+    text-wrap: pretty;
+  }
+
+  .store-catalog-product-description p + p {
+    margin-top: var(--space-3);
+  }
+
+  .store-catalog-product-related {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-top: var(--space-10);
+    border-top: 1px solid var(--rule);
+  }
+
+  @media (min-width: 60rem) {
+    .store-catalog-product-main {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: var(--space-16);
+      align-items: start;
+    }
+
+    /* What the shopper picks stays in view beside a long run of photos. */
+    .store-catalog-product-info {
+      position: sticky;
+      top: var(--space-8);
+    }
+  }
+}

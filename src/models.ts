@@ -352,6 +352,16 @@ export interface ProductDetail {
   photos: Photo[];
 }
 
+/**
+ * Whether a shopper can buy an option value with the rest of what they
+ * picked: plenty, only a few left, or none.
+ */
+export enum ValueStock {
+  InStock = "inStock",
+  Low = "low",
+  SoldOut = "soldOut",
+}
+
 /** What the add button of a product page calls. */
 export type AddHandler = (variantId: string, quantity: number) => void | Promise<void>;
 

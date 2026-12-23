@@ -1,0 +1,151 @@
+@layer templates {
+  /* The fields of a product side by side where there is room, one under
+     the other on a phone. */
+  .store-catalog-product-editor-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .store-catalog-product-editor-wide {
+    grid-column: 1 / -1;
+  }
+
+  /* A section's Save button with the line its answer is written on. The
+     line is kept when it is empty, so nothing moves when a save answers. */
+  .store-catalog-product-editor-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .store-catalog-product-editor-note {
+    flex: 1 1 12rem;
+    min-height: 1.5em;
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-product-editor-note.is-failed {
+    color: var(--danger-ink);
+  }
+
+  .store-catalog-product-editor-help {
+    margin: 0 0 var(--space-4);
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-product-editor-option {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+  }
+
+  /* One line of an option, a value or a spec: its inputs, then its buttons. */
+  .store-catalog-product-editor-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .store-catalog-product-editor-line > .input {
+    flex: 1 1 9rem;
+    width: auto;
+    min-width: 0;
+  }
+
+  .store-catalog-product-editor-line > .store-catalog-product-editor-color {
+    flex: 0 1 7rem;
+    font-family: var(--font-mono);
+  }
+
+  .store-catalog-product-editor-values {
+    display: grid;
+    gap: var(--space-2);
+    padding-inline-start: var(--space-4);
+  }
+
+  /* The color a swatch is drawn with. It is empty until the text is a color. */
+  .store-catalog-product-editor-swatch {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    background: var(--bg-soft);
+  }
+
+  .store-catalog-product-editor-specs {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  /* The inputs of the variants grid keep a width a price or a SKU fits in. */
+  .store-catalog-product-editor-sku {
+    min-width: 9rem;
+  }
+
+  .store-catalog-product-editor-amount {
+    min-width: 6rem;
+  }
+
+  .store-catalog-product-editor-variant {
+    color: var(--ink);
+    font-weight: var(--weight-medium);
+  }
+
+  .store-catalog-product-editor-upload {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+
+  .store-catalog-product-editor-upload > .file-upload {
+    justify-self: stretch;
+  }
+
+  .store-catalog-product-editor-photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .store-catalog-product-editor-photo {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+  }
+
+  /* Every photo is shown in a 4:5 box, whatever its own shape. */
+  .store-catalog-product-editor-frame {
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+  }
+
+  .store-catalog-product-editor-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .store-catalog-product-editor-none {
+    margin: var(--space-4) 0 0;
+    color: var(--ink-soft);
+  }
+}

@@ -1,0 +1,128 @@
+@layer templates {
+  .store-catalog-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+  }
+
+  .store-catalog-option {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .store-catalog-option-name {
+    padding: 0;
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+  }
+
+  /* The picked value, written after the option's name: "Color: Moss". */
+  .store-catalog-option-picked {
+    color: var(--ink);
+  }
+
+  .store-catalog-option-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* A value written as text, such as a size. Picked, its hairline takes the
+     ink color: nothing changes size. */
+  .store-catalog-option-value {
+    position: relative;
+    min-width: var(--space-12);
+    height: var(--control-height);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    box-shadow: none;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+    cursor: pointer;
+  }
+
+  .store-catalog-option-value:hover {
+    border-color: var(--ink-soft);
+    background: var(--bg);
+  }
+
+  .store-catalog-option-value.is-picked {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  /* A value that is a color: a disc of the color inside a ring. Picked, the
+     ring takes the ink color. */
+  .store-catalog-option-value.is-swatch {
+    width: var(--space-9);
+    min-width: 0;
+    height: var(--space-9);
+    padding: var(--space-1);
+    border-color: transparent;
+    border-radius: var(--radius-full);
+    background: none;
+    box-shadow: none;
+  }
+
+  .store-catalog-option-value.is-swatch:hover {
+    border-color: var(--rule-strong);
+    background: none;
+  }
+
+  .store-catalog-option-value.is-swatch.is-picked {
+    border-color: var(--ink);
+    box-shadow: none;
+  }
+
+  .store-catalog-option-disc {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-full);
+  }
+
+  /* A sold out value can still be picked, so the page can say so. It is
+     dimmed and struck through with one line from corner to corner. */
+  .store-catalog-option-value.is-sold-out {
+    color: var(--ink-dim);
+    border-style: dashed;
+  }
+
+  .store-catalog-option-value.is-sold-out::after {
+    content: "";
+    position: absolute;
+    inset: 50% var(--space-1) auto;
+    border-top: 1px solid var(--ink-dim);
+    transform: rotate(-20deg);
+  }
+
+  .store-catalog-option-value.is-swatch.is-sold-out::after {
+    transform: rotate(-45deg);
+  }
+
+  .store-catalog-option-value.is-swatch.is-sold-out .store-catalog-option-disc {
+    opacity: 0.45;
+  }
+
+  /* A value with only a few left carries a small dot at its corner. */
+  .store-catalog-option-value.is-low::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--space-1) * -1);
+    right: calc(var(--space-1) * -1);
+    width: var(--space-2);
+    height: var(--space-2);
+    border: 1px solid var(--bg);
+    border-radius: var(--radius-full);
+    background: var(--warning);
+  }
+}

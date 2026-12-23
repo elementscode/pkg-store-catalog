@@ -20,6 +20,7 @@ export {
   collectionProductIds,
   findCollection,
   findCollectionByHandle,
+  firstCollectionOf,
   listCollections,
   removeCollection,
   saveCollection,
@@ -36,3 +37,4 @@ export {
   setPhotoOptionValue,
 } from "./photos";
 export { allVariants, productCards, relatedCards, variantsById } from "./cards";
+export { filterFromQuery, filterToQuery } from "./shop-filter";

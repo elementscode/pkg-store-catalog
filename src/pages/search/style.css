@@ -1,0 +1,33 @@
+@layer templates {
+  .store-catalog-search {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+  }
+
+  .store-catalog-search-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .store-catalog-search-title {
+    margin: 0;
+    font-size: clamp(var(--text-3xl), 5vw, var(--text-5xl));
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  /* The field takes the line and the button keeps its own width. */
+  .store-catalog-search-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    max-width: var(--container-md);
+  }
+
+  .store-catalog-search-hint {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+}

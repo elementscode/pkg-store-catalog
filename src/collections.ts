@@ -51,6 +51,25 @@ export function findCollectionByHandle(handle: string): Collection {
   `.firstOrThrow(`No collection has the handle ${handle}.`);
 }
 
+/**
+ * The first collection a product is in, by the merchant's order of
+ * collections, or undefined for a product in none.
+ *
+ * @server
+ */
+export function firstCollectionOf(productId: string): Collection | undefined {
+  return db.query<Collection>`
+    select ${collectionColumns()}
+    from storeCatalog.collections c
+    join storeCatalog.collectionProducts member on member.collectionId = c.id
+    where member.productId = ${productId}
+    order by
+      c.position,
+      c.title
+    limit 1
+  `.first();
+}
+
 function checkCollection(id: string | null, handle: string, title: string): void {
   if (title === "") {
     throw new ValidationError("A collection has a title.");

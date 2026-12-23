@@ -1,0 +1,28 @@
+import "./style.css";
+import type { CollectionData } from "./index";
+import { CardBrowser } from "../../templates/card-browser";
+
+/**
+ * A collection's page: its title and description over its products, with a
+ * panel that filters them and a select that orders them. data is what
+ * load() returns.
+ */
+<Collection (data: CollectionData)>
+  <div class="store-catalog-collection">
+    <header class="store-catalog-collection-head">
+      <p class="eyebrow">Collection</p>
+      <h1 class="store-catalog-collection-title">{data.collection.title}</h1>
+      <p e:if={data.collection.description !== ""} class="store-catalog-collection-description">
+        {data.collection.description}
+      </p>
+    </header>
+
+    <CardBrowser
+      filter={data.filter}
+      page={data.page}
+      shopPath={data.shopPath}
+      currency={data.currency}
+      pageSize={data.pageSize}
+    />
+  </div>
+</Collection>

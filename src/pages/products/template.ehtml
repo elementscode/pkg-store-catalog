@@ -1,0 +1,186 @@
+import "./style.css";
+import type { ProductsData } from "./index";
+import { Badge } from "@elements/ui/badge";
+import { ButtonLink } from "@elements/ui/button";
+import { Empty } from "@elements/ui/empty";
+import { Field } from "@elements/ui/field";
+import { Input } from "@elements/ui/input";
+import { NativeSelect } from "@elements/ui/native-select";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
+import {
+  PRODUCT_STATUSES,
+  ProductRow,
+  ProductStatus,
+  priceRange,
+  statusName,
+} from "../../models";
+import { searchProducts } from "../../rpc";
+
+type BadgeVariant = "success" | "neutral" | "outline";
+
+/** The search, the status and the rows they match. */
+interface ProductList {
+  query: string;
+  status: string;
+  rows: ProductRow[];
+  error: string;
+
+  /* The number of the last search sent, so a slow answer never replaces a newer one. */
+  sent: number;
+}
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All" },
+  ...PRODUCT_STATUSES.map((status) => ({ value: status, label: statusName(status) })),
+];
+
+function productCount(rows: ProductRow[]): string {
+  if (rows.length === 1) {
+    return "1 product";
+  }
+
+  return `${rows.length} products`;
+}
+
+function statusBadge(status: ProductStatus): BadgeVariant {
+  if (status === ProductStatus.Active) {
+    return "success";
+  }
+
+  if (status === ProductStatus.Draft) {
+    return "neutral";
+  }
+
+  return "outline";
+}
+
+function price(row: ProductRow, currency: string): string {
+  if (row.variantCount === 0) {
+    return "";
+  }
+
+  return priceRange(row.priceFromCents, row.priceToCents, currency);
+}
+
+/* Asks for the rows of the search and the status, and shows them in place. */
+function onSearch(list: ProductList): void {
+  list.sent += 1;
+
+  const sent = list.sent;
+
+  try {
+    const rows = searchProducts({
+      query: list.query,
+      status: list.status === "" ? undefined : (list.status as ProductStatus),
+    });
+
+    if (sent === list.sent) {
+      list.rows = rows;
+      list.error = "";
+    }
+  } catch (e) {
+    list.error = (e as Error).message;
+  }
+}
+
+/**
+ * The merchant's list of products: a search, a status filter and a row for
+ * each product with its first photo, status, number of variants and price.
+ * data is what load() returns.
+ */
+<Products (
+  data: ProductsData,
+  private list: ProductList = {
+    query: data.query,
+    status: data.status,
+    rows: data.products,
+    error: "",
+    sent: 0,
+  },
+)>
+  <div class="store-catalog-products stack is-xl">
+    <header class="cluster is-lg justify-between items-end">
+      <div class="stack is-xs">
+        <p class="eyebrow">Catalog</p>
+        <h1>Products</h1>
+        <p class="lede">{productCount(list.rows)}</p>
+      </div>
+
+      <div class="cluster is-sm">
+        <a class="link-action" href={`${data.path}/collections`}>Collections</a>
+        <ButtonLink href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
+      </div>
+    </header>
+
+    <form class="store-catalog-products-filters" onsubmit={() => onSearch(list)}>
+      <Field label="Search" class="store-catalog-products-search" reserveError={false}>
+        <Input
+          type="search"
+          name="q"
+          value={list.query}
+          placeholder="Title, vendor or SKU"
+          oninput={() => onSearch(list)}
+        />
+      </Field>
+
+      <Field label="Status" reserveError={false}>
+        <NativeSelect
+          name="status"
+          value={list.status}
+          options={STATUS_OPTIONS}
+          onchange={() => onSearch(list)}
+        />
+      </Field>
+    </form>
+
+    <p class="store-catalog-products-error" role="alert">{list.error}</p>
+
+    <Table e:if={list.rows.length > 0} label="Products">
+      <table>
+        <thead>
+          <tr>
+            <TableHead>
+              <span class="sr-only">Photo</span>
+            </TableHead>
+            <TableHead>Product</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead align="end">Variants</TableHead>
+            <TableHead align="end">Price</TableHead>
+          </tr>
+        </thead>
+        <tbody>
+          <tr e:for={row of list.rows}>
+            <TableCell class="store-catalog-products-photo">
+              <div class="store-catalog-products-thumb">
+                <img
+                  e:if={row.photo}
+                  src={row.photo.url}
+                  alt={row.photo.alt}
+                  width={row.photo.width}
+                  height={row.photo.height}
+                  loading="lazy"
+                >
+              </div>
+            </TableCell>
+            <TableCell wrap>
+              <a class="link-action" href={`${data.path}/${row.id}`}>{row.title}</a>
+            </TableCell>
+            <TableCell>
+              <Badge variant={statusBadge(row.status)}>{statusName(row.status)}</Badge>
+            </TableCell>
+            <TableCell align="end">{row.variantCount}</TableCell>
+            <TableCell align="end">{price(row, data.currency)}</TableCell>
+          </tr>
+        </tbody>
+      </table>
+    </Table>
+
+    <Empty
+      e:else
+      variant="outline"
+      title="No product matches"
+      description="Change the search or the status, or add a product."
+      class="flex-none"
+    />
+  </div>
+</Products>

@@ -1,0 +1,209 @@
+import "./style.css";
+import type { ProductData } from "./index";
+import { Button } from "@elements/ui/button";
+import { NumberInput } from "@elements/ui/number-input";
+import { AddHandler, ValueStock, Variant, collectionUrl } from "../../models";
+import {
+  availableOf,
+  firstSelection,
+  photosFor,
+  stockMessage,
+  stockOf,
+  valueStocks,
+  variantOf,
+} from "../../product-pick";
+import { Gallery } from "../../templates/gallery";
+import { OptionPicker } from "../../templates/option-picker";
+import { Price } from "../../templates/price";
+import { ProductGrid } from "../../templates/product-grid";
+import { SpecsTable } from "../../templates/specs-table";
+
+/* The most of one variant a shopper adds at a time when nothing counts it. */
+const MOST = 99;
+
+/** What the shopper has picked, and how the last add went. */
+interface Pick {
+  selected: Record<string, string>;
+  quantity: number | null;
+  adding: boolean;
+  note: string;
+  failed: boolean;
+}
+
+function startPick(data: ProductData): Pick {
+  return { selected: firstSelection(data), quantity: 1, adding: false, note: "", failed: false };
+}
+
+/* With no onadd passed, the add is announced as an event an app can hear
+   anywhere on the page. */
+function announceAdd(variantId: string, quantity: number): void {
+  document.dispatchEvent(new CustomEvent("store:add", { detail: { variantId, quantity }, bubbles: true }));
+}
+
+function picked(data: ProductData, pick: Pick): Variant | undefined {
+  return variantOf(data, pick.selected);
+}
+
+function soldOut(data: ProductData, pick: Pick): boolean {
+  return stockOf(data, picked(data, pick)) === ValueStock.SoldOut;
+}
+
+function mostOf(data: ProductData, pick: Pick): number {
+  return Math.max(1, Math.min(availableOf(data, picked(data, pick)) ?? MOST, MOST));
+}
+
+function addText(data: ProductData, pick: Pick): string {
+  if (pick.adding) {
+    return "Adding";
+  }
+
+  if (soldOut(data, pick)) {
+    return "Sold out";
+  }
+
+  return "Add to bag";
+}
+
+function stockClass(data: ProductData, pick: Pick): string {
+  switch (stockOf(data, picked(data, pick))) {
+    case ValueStock.SoldOut:
+      return "is-sold-out";
+
+    case ValueStock.Low:
+      return "is-low";
+
+    default:
+      return "";
+  }
+}
+
+function addedNote(data: ProductData, variant: Variant, quantity: number): string {
+  const name = variant.title === "" ? data.product.title : `${data.product.title}, ${variant.title}`;
+
+  return `Added ${quantity} of ${name} to your bag.`;
+}
+
+/* Calls the app's onadd with the picked variant and waits for it. The
+   button reads "Adding" until it answers, and a refusal is written under
+   the button. */
+async function onAdd(data: ProductData, pick: Pick, onadd: AddHandler): Promise<void> {
+  const variant = picked(data, pick);
+  const quantity = Math.min(Math.max(1, Math.floor(pick.quantity ?? 1)), mostOf(data, pick));
+
+  if (!variant || pick.adding || soldOut(data, pick)) {
+    return;
+  }
+
+  pick.adding = true;
+  pick.note = "";
+  pick.failed = false;
+
+  try {
+    await onadd(variant.id, quantity);
+    pick.note = addedNote(data, variant, quantity);
+  } catch (e) {
+    pick.note = (e as Error).message;
+    pick.failed = true;
+  }
+
+  pick.adding = false;
+}
+
+function paragraphs(description: string): string[] {
+  return description.split(/\n\s*\n/).map((each) => each.trim()).filter((each) => each !== "");
+}
+
+/**
+ * A product's page: its photos, and beside them its title, price, options,
+ * stock, a quantity and the add button, then its description and specs,
+ * and under those other products of its collection. `onadd` is called with
+ * the picked variant's id and the quantity when the shopper presses the
+ * button, and may return a promise: an app wires it to its cart. data is
+ * what load() returns.
+ */
+<Product (
+  data: ProductData,
+  onadd: AddHandler = announceAdd,
+  private pick: Pick = startPick(data),
+)>
+  <div class="store-catalog-product">
+    <div>
+      <ol e:if={data.collection !== null} class="store-catalog-product-trail" aria-label="Breadcrumb">
+        <li>
+          <a href={collectionUrl(data.shopPath, data.collection?.handle ?? "")}>{data.collection?.title}</a>
+        </li>
+        <li aria-current="page">{data.product.title}</li>
+      </ol>
+
+      <div class="store-catalog-product-main">
+        <Gallery photos={photosFor(data.photos, picked(data, pick))} />
+
+        <div class="store-catalog-product-info">
+          <header class="store-catalog-product-head">
+            <p e:if={data.product.vendor !== null} class="eyebrow">{data.product.vendor}</p>
+            <h1 class="store-catalog-product-title">{data.product.title}</h1>
+            <Price
+              class="store-catalog-product-price"
+              cents={picked(data, pick)?.priceCents ?? 0}
+              compareAtCents={picked(data, pick)?.compareAtCents ?? null}
+              currency={data.currency}
+            />
+          </header>
+
+          <OptionPicker
+            e:if={data.options.length > 0}
+            options={data.options}
+            selected={pick.selected}
+            states={valueStocks(data, pick.selected)}
+          />
+
+          <p class={["store-catalog-product-stock", stockClass(data, pick)]} aria-live="polite">
+            {stockMessage(data, picked(data, pick))}
+          </p>
+
+          <div class="store-catalog-product-buy">
+            <NumberInput
+              class="store-catalog-product-quantity"
+              size="lg"
+              name="quantity"
+              aria-label="Quantity"
+              value={pick.quantity}
+              min={1}
+              max={mostOf(data, pick)}
+              disabled={soldOut(data, pick)}
+            />
+            <Button
+              variant="primary"
+              size="lg"
+              block
+              disabled={soldOut(data, pick)}
+              aria-busy={pick.adding ? "true" : "false"}
+              onclick={() => onAdd(data, pick, onadd)}
+            >
+              {addText(data, pick)}
+            </Button>
+          </div>
+
+          <p class={["store-catalog-product-note", pick.failed && "is-error"]} role="status">{pick.note}</p>
+
+          <section e:if={data.product.description !== ""} class="store-catalog-product-section">
+            <h2>Description</h2>
+            <div class="store-catalog-product-description">
+              <p e:for={paragraph of paragraphs(data.product.description)}>{paragraph}</p>
+            </div>
+          </section>
+
+          <section e:if={data.specs.length > 0} class="store-catalog-product-section">
+            <h2>Specifications</h2>
+            <SpecsTable specs={data.specs} />
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <section e:if={data.related.length > 0} class="store-catalog-product-related">
+      <h2>More from {data.collection?.title}</h2>
+      <ProductGrid cards={data.related} shopPath={data.shopPath} currency={data.currency} />
+    </section>
+  </div>
+</Product>

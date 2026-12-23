@@ -1,0 +1,72 @@
+import "./style.css";
+import { CardPhoto } from "../../models";
+
+/** Which photo the gallery shows, by id. Empty shows the first. */
+interface GalleryView {
+  id: string;
+}
+
+/* The photo that is showing: the chosen one while the list still has it,
+   or the first. */
+function shown(photos: CardPhoto[], view: GalleryView): CardPhoto | undefined {
+  return photos.find((photo) => photo.id === view.id) ?? photos.at(0);
+}
+
+function isShown(photos: CardPhoto[], view: GalleryView, photo: CardPhoto): boolean {
+  return shown(photos, view)?.id === photo.id;
+}
+
+function thumbLabel(photos: CardPhoto[], photo: CardPhoto): string {
+  const number = photos.indexOf(photo) + 1;
+
+  if (photo.alt === "") {
+    return `Show photo ${number} of ${photos.length}`;
+  }
+
+  return `Show photo ${number} of ${photos.length}: ${photo.alt}`;
+}
+
+/**
+ * The photos of a product: one large photo in a 4 by 5 box and a strip of
+ * small ones that choose it. When the list of photos changes, as when a
+ * shopper picks a color, the gallery shows the first of the new list.
+ */
+<Gallery (
+  photos: CardPhoto[],
+  private view: GalleryView = { id: "" },
+)>
+  <div class="store-catalog-gallery">
+    <div class="store-catalog-gallery-stage">
+      <img
+        e:if={shown(photos, view) !== undefined}
+        class="store-catalog-gallery-photo"
+        src={shown(photos, view)?.url}
+        alt={shown(photos, view)?.alt}
+        width={shown(photos, view)?.width}
+        height={shown(photos, view)?.height}
+        fetchpriority="high"
+        decoding="async"
+      >
+    </div>
+    <ul e:if={photos.length > 1} class="store-catalog-gallery-strip" aria-label="Photos">
+      <li e:for={photo of photos}>
+        <button
+          type="button"
+          class={["store-catalog-gallery-thumb", isShown(photos, view, photo) && "is-active"]}
+          aria-label={thumbLabel(photos, photo)}
+          aria-pressed={isShown(photos, view, photo) ? "true" : "false"}
+          onclick={() => view.id = photo.id}
+        >
+          <img
+            src={photo.url}
+            alt=""
+            width={photo.width}
+            height={photo.height}
+            loading="lazy"
+            decoding="async"
+          >
+        </button>
+      </li>
+    </ul>
+  </div>
+</Gallery>

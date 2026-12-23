@@ -1,0 +1,969 @@
+import "./style.css";
+import type { ProductEditorData } from "./index";
+import { File, redirect } from "@elements/app";
+import { Button } from "@elements/ui/button";
+import { Card, CardContent } from "@elements/ui/card";
+import { Field } from "@elements/ui/field";
+import { FileUpload } from "@elements/ui/file-upload";
+import { Icon } from "@elements/ui/icon";
+import { Input } from "@elements/ui/input";
+import { NativeSelect } from "@elements/ui/native-select";
+import { Table, TableCell, TableHead } from "@elements/ui/table";
+import { Textarea } from "@elements/ui/textarea";
+import {
+  OptionInput,
+  PRODUCT_STATUSES,
+  Photo,
+  ProductDetail,
+  ProductOption,
+  ProductStatus,
+  Spec,
+  Variant,
+  VariantInput,
+  productUrl,
+  statusName,
+} from "../../models";
+import {
+  deletePhoto,
+  editOptions,
+  editPhoto,
+  editProduct,
+  editSpecs,
+  editVariants,
+  orderPhotos,
+  uploadPhotos,
+} from "../../rpc";
+
+const PHOTO_TYPES = "image/svg+xml,image/png,image/jpeg,image/webp,image/gif";
+
+const MOST_OPTIONS = 3;
+
+const SWATCH = /^#[0-9a-f]{6}$/i;
+
+const AMOUNT = /^\d+(\.\d{1,2})?$/;
+
+const STATUS_OPTIONS = PRODUCT_STATUSES.map((status) => {
+  return { value: status as string, label: statusName(status) };
+});
+
+/** The answer of a section's last save, and whether one is on its way. */
+interface Note {
+  text: string;
+  failed: boolean;
+  saving: boolean;
+}
+
+interface Choice {
+  value: string;
+  label: string;
+}
+
+interface DetailsForm {
+  title: string;
+  handle: string;
+  description: string;
+  vendor: string;
+  productType: string;
+  status: string;
+}
+
+interface ValueRow {
+  id: string;
+  value: string;
+  swatch: string;
+}
+
+interface OptionRow {
+  id: string;
+  name: string;
+  values: ValueRow[];
+}
+
+/** A variant as the grid edits it. Prices are dollars as typed, such as "148.00". */
+interface VariantRow {
+  id: string;
+  title: string;
+  sku: string;
+  price: string;
+  compareAt: string;
+  weight: string;
+}
+
+interface SpecRow {
+  id: string;
+  name: string;
+  value: string;
+}
+
+interface PhotoRow {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+  optionValueId: string;
+  saving: boolean;
+}
+
+/**
+ * Everything the editor shows and changes. productId is "" for a product
+ * that is not saved yet. title, handle and status are the saved ones, for
+ * the heading and the link to the store.
+ */
+interface Editor {
+  productId: string;
+  title: string;
+  handle: string;
+  status: string;
+  details: DetailsForm;
+  options: OptionRow[];
+  variants: VariantRow[];
+  specs: SpecRow[];
+  photos: PhotoRow[];
+  choices: Choice[];
+  files: File[];
+
+  /* How many rows were added on this page, for the id of the next one. */
+  added: number;
+
+  detailsNote: Note;
+  optionsNote: Note;
+  variantsNote: Note;
+  specsNote: Note;
+  photosNote: Note;
+}
+
+function blankNote(): Note {
+  return { text: "", failed: false, saving: false };
+}
+
+function dollars(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function toOptionRow(option: ProductOption): OptionRow {
+  return {
+    id: option.id,
+    name: option.name,
+    values: option.values.map((each) => {
+      return { id: each.id, value: each.value, swatch: each.swatch ?? "" };
+    }),
+  };
+}
+
+function toVariantRow(variant: Variant): VariantRow {
+  return {
+    id: variant.id,
+    title: variant.title,
+    sku: variant.sku,
+    price: dollars(variant.priceCents),
+    compareAt: variant.compareAtCents === null ? "" : dollars(variant.compareAtCents),
+    weight: String(variant.weightGrams),
+  };
+}
+
+function toSpecRow(spec: Spec): SpecRow {
+  return { id: spec.id, name: spec.name, value: spec.value };
+}
+
+function toPhotoRow(photo: Photo): PhotoRow {
+  return {
+    id: photo.id,
+    url: photo.url,
+    width: photo.width,
+    height: photo.height,
+    alt: photo.alt,
+    optionValueId: photo.optionValueId ?? "",
+    saving: false,
+  };
+}
+
+/* What a photo can belong to: every variant, or one value such as "Color: Moss". */
+function valueChoices(options: ProductOption[]): Choice[] {
+  const choices: Choice[] = [{ value: "", label: "All variants" }];
+
+  for (const option of options) {
+    for (const each of option.values) {
+      choices.push({ value: each.id, label: `${option.name}: ${each.value}` });
+    }
+  }
+
+  return choices;
+}
+
+function blankDetails(): DetailsForm {
+  return {
+    title: "",
+    handle: "",
+    description: "",
+    vendor: "",
+    productType: "",
+    status: ProductStatus.Draft,
+  };
+}
+
+function toDetails(detail: ProductDetail): DetailsForm {
+  const product = detail.product;
+
+  return {
+    title: product.title,
+    handle: product.handle,
+    description: product.description,
+    vendor: product.vendor ?? "",
+    productType: product.productType ?? "",
+    status: product.status,
+  };
+}
+
+function toEditor(detail: ProductDetail | null): Editor {
+  const editor: Editor = {
+    productId: "",
+    title: "",
+    handle: "",
+    status: ProductStatus.Draft,
+    details: blankDetails(),
+    options: [],
+    variants: [],
+    specs: [],
+    photos: [],
+    choices: valueChoices([]),
+    files: [],
+    added: 0,
+    detailsNote: blankNote(),
+    optionsNote: blankNote(),
+    variantsNote: blankNote(),
+    specsNote: blankNote(),
+    photosNote: blankNote(),
+  };
+
+  if (detail) {
+    editor.productId = detail.product.id;
+    editor.title = detail.product.title;
+    editor.handle = detail.product.handle;
+    editor.status = detail.product.status;
+    editor.details = toDetails(detail);
+    editor.options = detail.options.map(toOptionRow);
+    editor.variants = detail.variants.map(toVariantRow);
+    editor.specs = detail.specs.map(toSpecRow);
+    editor.photos = detail.photos.map(toPhotoRow);
+    editor.choices = valueChoices(detail.options);
+  }
+
+  return editor;
+}
+
+function isNew(editor: Editor): boolean {
+  return editor.productId === "";
+}
+
+function isActive(editor: Editor): boolean {
+  return editor.status === ProductStatus.Active;
+}
+
+function heading(editor: Editor): string {
+  if (isNew(editor)) {
+    return "Add a product";
+  }
+
+  return editor.title;
+}
+
+function detailsLabel(editor: Editor): string {
+  if (isNew(editor)) {
+    return "Add product";
+  }
+
+  return "Save details";
+}
+
+function noteClass(note: Note): string {
+  if (note.failed) {
+    return "store-catalog-product-editor-note is-failed";
+  }
+
+  return "store-catalog-product-editor-note";
+}
+
+function variantName(variant: VariantRow): string {
+  if (variant.title === "") {
+    return "Default";
+  }
+
+  return variant.title;
+}
+
+function variantLabel(what: string, variant: VariantRow): string {
+  return `${what} of ${variantName(variant)}`;
+}
+
+function swatchColor(swatch: string): string {
+  const color = swatch.trim();
+
+  if (SWATCH.test(color)) {
+    return color;
+  }
+
+  return "transparent";
+}
+
+function optionsFull(editor: Editor): boolean {
+  return editor.options.length >= MOST_OPTIONS;
+}
+
+function hasNoPhotos(editor: Editor): boolean {
+  return editor.photos.length === 0;
+}
+
+/* Whether a row is already first (by -1) or last (by 1) of its rows. */
+function atEdge<Row>(rows: Row[], row: Row, by: number): boolean {
+  const to = rows.indexOf(row) + by;
+
+  return to < 0 || to >= rows.length;
+}
+
+function moveRow<Row>(rows: Row[], row: Row, by: number): void {
+  if (atEdge(rows, row, by)) {
+    return;
+  }
+
+  const from = rows.indexOf(row);
+
+  rows.splice(from, 1);
+  rows.splice(from + by, 0, row);
+}
+
+function removeRow<Row>(rows: Row[], row: Row): void {
+  const at = rows.indexOf(row);
+
+  if (at !== -1) {
+    rows.splice(at, 1);
+  }
+}
+
+/* An id for a row that is not saved yet, so the page can tell the rows apart. */
+function nextId(editor: Editor): string {
+  editor.added += 1;
+
+  return `added-${editor.added}`;
+}
+
+function textOrNull(text: string): string | null {
+  const trimmed = text.trim();
+
+  if (trimmed === "") {
+    return null;
+  }
+
+  return trimmed;
+}
+
+/* Dollars as typed, "148" or "148.50", as whole cents. */
+function toCents(text: string, what: string): number {
+  const amount = text.trim().replace(/^\$/, "").replace(/,/g, "");
+
+  if (!AMOUNT.test(amount)) {
+    throw new Error(`${what} must be an amount such as 148.00.`);
+  }
+
+  return Math.round(Number(amount) * 100);
+}
+
+function toGrams(text: string, what: string): number {
+  const grams = text.trim();
+
+  if (grams === "") {
+    return 0;
+  }
+
+  if (!/^\d+$/.test(grams)) {
+    throw new Error(`${what} must be a whole number of grams.`);
+  }
+
+  return Number(grams);
+}
+
+/* An empty compare-at price is none: the variant is not marked down. */
+function compareAtCents(row: VariantRow): number | null {
+  if (row.compareAt.trim() === "") {
+    return null;
+  }
+
+  return toCents(row.compareAt, variantLabel("The compare-at price", row));
+}
+
+function toVariantInput(row: VariantRow): VariantInput {
+  return {
+    id: row.id,
+    sku: row.sku.trim(),
+    priceCents: toCents(row.price, variantLabel("The price", row)),
+    compareAtCents: compareAtCents(row),
+    weightGrams: toGrams(row.weight, variantLabel("The weight", row)),
+  };
+}
+
+function toOptionInput(option: OptionRow): OptionInput {
+  return {
+    name: option.name,
+    values: option.values.map((each) => {
+      return { value: each.value, swatch: textOrNull(each.swatch) };
+    }),
+  };
+}
+
+function begin(note: Note): void {
+  note.text = "";
+  note.failed = false;
+  note.saving = true;
+}
+
+function succeed(note: Note, text: string): void {
+  note.text = text;
+  note.failed = false;
+  note.saving = false;
+}
+
+function fail(note: Note, error: unknown): void {
+  note.text = (error as Error).message;
+  note.failed = true;
+  note.saving = false;
+}
+
+/* Saves the details. A new product then opens in the whole editor. */
+function onSaveDetails(data: ProductEditorData, editor: Editor): void {
+  const details = editor.details;
+
+  begin(editor.detailsNote);
+
+  try {
+    const saved = editProduct({
+      id: isNew(editor) ? undefined : editor.productId,
+      title: details.title,
+      handle: textOrNull(details.handle) ?? undefined,
+      description: details.description,
+      vendor: textOrNull(details.vendor),
+      productType: textOrNull(details.productType),
+      status: details.status as ProductStatus,
+    });
+
+    if (isNew(editor)) {
+      redirect(`${data.path}/${saved.id}`);
+      return;
+    }
+
+    details.handle = saved.handle;
+    editor.title = saved.title;
+    editor.handle = saved.handle;
+    editor.status = saved.status;
+    succeed(editor.detailsNote, "Saved.");
+  } catch (e) {
+    fail(editor.detailsNote, e);
+  }
+}
+
+function onAddOption(editor: Editor): void {
+  if (optionsFull(editor)) {
+    return;
+  }
+
+  editor.options.push({
+    id: nextId(editor),
+    name: "",
+    values: [{ id: nextId(editor), value: "", swatch: "" }],
+  });
+}
+
+function onAddValue(editor: Editor, option: OptionRow): void {
+  option.values.push({ id: nextId(editor), value: "", swatch: "" });
+}
+
+/* Writes the options. The answer has the variants made for them, and the
+   photos, whose option value is cleared when that value was removed. */
+function onSaveOptions(editor: Editor): void {
+  begin(editor.optionsNote);
+
+  try {
+    const detail = editOptions(editor.productId, editor.options.map(toOptionInput));
+
+    editor.options = detail.options.map(toOptionRow);
+    editor.variants = detail.variants.map(toVariantRow);
+    editor.photos = detail.photos.map(toPhotoRow);
+    editor.choices = valueChoices(detail.options);
+    succeed(editor.optionsNote, "Saved.");
+  } catch (e) {
+    fail(editor.optionsNote, e);
+  }
+}
+
+function onSaveVariants(editor: Editor): void {
+  begin(editor.variantsNote);
+
+  try {
+    const saved = editVariants(editor.productId, editor.variants.map(toVariantInput));
+
+    editor.variants = saved.map(toVariantRow);
+    succeed(editor.variantsNote, "Saved.");
+  } catch (e) {
+    fail(editor.variantsNote, e);
+  }
+}
+
+function onAddSpec(editor: Editor): void {
+  editor.specs.push({ id: nextId(editor), name: "", value: "" });
+}
+
+function onSaveSpecs(editor: Editor): void {
+  begin(editor.specsNote);
+
+  try {
+    const saved = editSpecs(editor.productId, editor.specs);
+
+    editor.specs = saved.map(toSpecRow);
+    succeed(editor.specsNote, "Saved.");
+  } catch (e) {
+    fail(editor.specsNote, e);
+  }
+}
+
+function onUpload(editor: Editor): void {
+  if (editor.files.length === 0) {
+    fail(editor.photosNote, new Error("Pick a photo to upload."));
+    return;
+  }
+
+  begin(editor.photosNote);
+
+  try {
+    const photos = uploadPhotos({ productId: editor.productId, files: editor.files });
+
+    editor.photos = photos.map(toPhotoRow);
+    editor.files = [];
+    succeed(editor.photosNote, "Uploaded.");
+  } catch (e) {
+    fail(editor.photosNote, e);
+  }
+}
+
+/* Moves a photo one place and saves the new order. */
+function onMovePhoto(editor: Editor, photo: PhotoRow, by: number): void {
+  const ordered = [...editor.photos];
+
+  moveRow(ordered, photo, by);
+
+  try {
+    orderPhotos(editor.productId, ordered.map((each) => each.id));
+    moveRow(editor.photos, photo, by);
+    succeed(editor.photosNote, "Order saved.");
+  } catch (e) {
+    fail(editor.photosNote, e);
+  }
+}
+
+function onSavePhoto(editor: Editor, photo: PhotoRow): void {
+  photo.saving = true;
+
+  try {
+    editPhoto({
+      id: photo.id,
+      alt: photo.alt,
+      optionValueId: textOrNull(photo.optionValueId),
+    });
+
+    succeed(editor.photosNote, "Photo saved.");
+  } catch (e) {
+    fail(editor.photosNote, e);
+  }
+
+  photo.saving = false;
+}
+
+function onRemovePhoto(editor: Editor, photo: PhotoRow): void {
+  try {
+    deletePhoto(photo.id);
+    removeRow(editor.photos, photo);
+    succeed(editor.photosNote, "Photo removed.");
+  } catch (e) {
+    fail(editor.photosNote, e);
+  }
+}
+
+/**
+ * The product editor: the details of a product, and for a saved product its
+ * options, the grid of its variants, its specs and its photos, each with a
+ * save of its own. data is what load() returns.
+ */
+<ProductEditor (
+  data: ProductEditorData,
+  private editor: Editor = toEditor(data.detail),
+)>
+  <div class="store-catalog-product-editor stack is-xl">
+    <header class="cluster is-lg justify-between items-end">
+      <div class="stack is-xs">
+        <p class="eyebrow">
+          <a class="link-action" href={data.path}>All products</a>
+        </p>
+        <h1>{heading(editor)}</h1>
+      </div>
+
+      <a
+        e:if={isActive(editor)}
+        class="link-action"
+        href={productUrl(data.shopPath, editor.handle)}
+      >
+        View in store
+      </a>
+    </header>
+
+    <Card title="Details">
+      <CardContent>
+        <form onsubmit={() => onSaveDetails(data, editor)}>
+          <div class="store-catalog-product-editor-fields">
+            <Field label="Title" class="store-catalog-product-editor-wide">
+              <Input name="title" value={editor.details.title} placeholder="Enamel Pot" />
+            </Field>
+
+            <Field label="Handle" description="Left empty, it is made from the title.">
+              <Input name="handle" value={editor.details.handle} placeholder="enamel-pot" />
+            </Field>
+
+            <Field label="Status">
+              <NativeSelect
+                name="status"
+                value={editor.details.status}
+                options={STATUS_OPTIONS}
+                block
+              />
+            </Field>
+
+            <Field label="Vendor">
+              <Input name="vendor" value={editor.details.vendor} />
+            </Field>
+
+            <Field label="Type">
+              <Input name="productType" value={editor.details.productType} />
+            </Field>
+
+            <Field label="Description" class="store-catalog-product-editor-wide">
+              <Textarea name="description" value={editor.details.description} rows={4} />
+            </Field>
+          </div>
+
+          <div class="store-catalog-product-editor-foot">
+            <Button type="submit" variant="primary" loading={editor.detailsNote.saving}>
+              {detailsLabel(editor)}
+            </Button>
+            <p class={noteClass(editor.detailsNote)} role="status">{editor.detailsNote.text}</p>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+
+    <div e:if={!isNew(editor)} class="stack is-xl">
+      <Card title="Options">
+        <CardContent>
+          <form onsubmit={() => onSaveOptions(editor)}>
+            <p class="store-catalog-product-editor-help">
+              A variant is made for each combination of values. Removing a value removes its
+              variants.
+            </p>
+
+            <div e:for={option of editor.options} class="store-catalog-product-editor-option">
+              <div class="store-catalog-product-editor-line">
+                <Input
+                  name="optionName"
+                  value={option.name}
+                  placeholder="Size"
+                  aria-label="Option name"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onclick={() => removeRow(editor.options, option)}
+                >
+                  Remove option
+                </Button>
+              </div>
+
+              <div class="store-catalog-product-editor-values">
+                <div e:for={value of option.values} class="store-catalog-product-editor-line">
+                  <Input
+                    name="optionValue"
+                    value={value.value}
+                    placeholder="5.5 qt"
+                    aria-label="Value"
+                  />
+                  <Input
+                    name="swatch"
+                    class="store-catalog-product-editor-color"
+                    value={value.swatch}
+                    placeholder="#5f7a52"
+                    aria-label="Swatch color"
+                  />
+                  <span
+                    class="store-catalog-product-editor-swatch"
+                    style={{ background: swatchColor(value.swatch) }}
+                    aria-hidden="true"
+                  ></span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon
+                    label="Remove value"
+                    onclick={() => removeRow(option.values, value)}
+                  >
+                    <Icon name="trash" />
+                  </Button>
+                </div>
+              </div>
+
+              <div>
+                <Button size="sm" onclick={() => onAddValue(editor, option)}>
+                  <Icon name="plus" />
+                  Add value
+                </Button>
+              </div>
+            </div>
+
+            <div class="store-catalog-product-editor-foot">
+              <Button disabled={optionsFull(editor)} onclick={() => onAddOption(editor)}>
+                <Icon name="plus" />
+                Add option
+              </Button>
+              <Button type="submit" variant="primary" loading={editor.optionsNote.saving}>
+                Save options
+              </Button>
+              <p class={noteClass(editor.optionsNote)} role="status">{editor.optionsNote.text}</p>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card title="Variants">
+        <CardContent>
+          <form onsubmit={() => onSaveVariants(editor)}>
+            <Table label="Variants">
+              <table>
+                <thead>
+                  <tr>
+                    <TableHead>Variant</TableHead>
+                    <TableHead>SKU</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Compare-at price</TableHead>
+                    <TableHead>Weight in grams</TableHead>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr e:for={variant of editor.variants}>
+                    <TableCell class="store-catalog-product-editor-variant">
+                      {variantName(variant)}
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        name="sku"
+                        class="store-catalog-product-editor-sku"
+                        value={variant.sku}
+                        aria-label={variantLabel("SKU", variant)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        name="price"
+                        class="store-catalog-product-editor-amount"
+                        value={variant.price}
+                        placeholder="148.00"
+                        inputmode="decimal"
+                        aria-label={variantLabel("Price", variant)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        name="compareAt"
+                        class="store-catalog-product-editor-amount"
+                        value={variant.compareAt}
+                        placeholder="None"
+                        inputmode="decimal"
+                        aria-label={variantLabel("Compare-at price", variant)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        name="weight"
+                        class="store-catalog-product-editor-amount"
+                        value={variant.weight}
+                        inputmode="numeric"
+                        aria-label={variantLabel("Weight in grams", variant)}
+                      />
+                    </TableCell>
+                  </tr>
+                </tbody>
+              </table>
+            </Table>
+
+            <div class="store-catalog-product-editor-foot">
+              <Button type="submit" variant="primary" loading={editor.variantsNote.saving}>
+                Save variants
+              </Button>
+              <p class={noteClass(editor.variantsNote)} role="status">
+                {editor.variantsNote.text}
+              </p>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card title="Specs">
+        <CardContent>
+          <form onsubmit={() => onSaveSpecs(editor)}>
+            <div class="store-catalog-product-editor-specs">
+              <div e:for={spec of editor.specs} class="store-catalog-product-editor-line">
+                <Input
+                  name="specName"
+                  value={spec.name}
+                  placeholder="Material"
+                  aria-label="Spec name"
+                />
+                <Input
+                  name="specValue"
+                  value={spec.value}
+                  placeholder="Enameled cast iron"
+                  aria-label="Spec value"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move up"
+                  disabled={atEdge(editor.specs, spec, -1)}
+                  onclick={() => moveRow(editor.specs, spec, -1)}
+                >
+                  <Icon name="chevron-up" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move down"
+                  disabled={atEdge(editor.specs, spec, 1)}
+                  onclick={() => moveRow(editor.specs, spec, 1)}
+                >
+                  <Icon name="chevron-down" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Remove spec"
+                  onclick={() => removeRow(editor.specs, spec)}
+                >
+                  <Icon name="trash" />
+                </Button>
+              </div>
+            </div>
+
+            <div class="store-catalog-product-editor-foot">
+              <Button onclick={() => onAddSpec(editor)}>
+                <Icon name="plus" />
+                Add spec
+              </Button>
+              <Button type="submit" variant="primary" loading={editor.specsNote.saving}>
+                Save specs
+              </Button>
+              <p class={noteClass(editor.specsNote)} role="status">{editor.specsNote.text}</p>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card title="Photos">
+        <CardContent>
+          <form
+            class="store-catalog-product-editor-upload"
+            onsubmit={() => onUpload(editor)}
+          >
+            <FileUpload
+              name="photos"
+              files={editor.files}
+              accept={PHOTO_TYPES}
+              maxFiles={24}
+              hint="SVG, PNG, JPEG, WebP or GIF."
+            />
+
+            <div class="store-catalog-product-editor-foot">
+              <Button type="submit" variant="primary" loading={editor.photosNote.saving}>
+                Upload
+              </Button>
+              <p class={noteClass(editor.photosNote)} role="status">{editor.photosNote.text}</p>
+            </div>
+          </form>
+
+          <ul class="store-catalog-product-editor-photos">
+            <li e:for={photo of editor.photos} class="store-catalog-product-editor-photo">
+              <div class="store-catalog-product-editor-frame">
+                <img
+                  src={photo.url}
+                  alt={photo.alt}
+                  width={photo.width}
+                  height={photo.height}
+                  loading="lazy"
+                >
+              </div>
+
+              <Input
+                name="alt"
+                value={photo.alt}
+                placeholder="What the photo shows"
+                aria-label="Alt text"
+              />
+
+              <NativeSelect
+                name="optionValueId"
+                value={photo.optionValueId}
+                options={editor.choices}
+                block
+                aria-label="Variants the photo shows"
+              />
+
+              <div class="store-catalog-product-editor-line">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move up"
+                  disabled={atEdge(editor.photos, photo, -1)}
+                  onclick={() => onMovePhoto(editor, photo, -1)}
+                >
+                  <Icon name="chevron-up" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Move down"
+                  disabled={atEdge(editor.photos, photo, 1)}
+                  onclick={() => onMovePhoto(editor, photo, 1)}
+                >
+                  <Icon name="chevron-down" />
+                </Button>
+                <Button size="sm" loading={photo.saving} onclick={() => onSavePhoto(editor, photo)}>
+                  Save
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon
+                  label="Remove photo"
+                  onclick={() => onRemovePhoto(editor, photo)}
+                >
+                  <Icon name="trash" />
+                </Button>
+              </div>
+            </li>
+          </ul>
+
+          <p e:if={hasNoPhotos(editor)} class="store-catalog-product-editor-none">
+            No photos yet.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  </div>
+</ProductEditor>

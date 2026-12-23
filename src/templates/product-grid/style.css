@@ -1,0 +1,30 @@
+@layer templates {
+  /* Two cards across on a phone, three on a tablet, four on a desktop. */
+  .store-catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    row-gap: var(--space-10);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .store-catalog-grid > li {
+    min-width: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .store-catalog-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: var(--space-6);
+      row-gap: var(--space-12);
+    }
+  }
+
+  @media (min-width: 75rem) {
+    .store-catalog-grid.is-four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}

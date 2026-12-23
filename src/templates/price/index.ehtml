@@ -1,0 +1,35 @@
+import "./style.css";
+import { formatMoney } from "../../models";
+
+function nowText(cents: number, currency: string, from: boolean): string {
+  if (from) {
+    return `From ${formatMoney(cents, currency)}`;
+  }
+
+  return formatMoney(cents, currency);
+}
+
+function markedDown(cents: number, compareAtCents: number | null): boolean {
+  return compareAtCents !== null && compareAtCents > cents;
+}
+
+/**
+ * A price: "$148". With a compare-at price above it, that price is struck
+ * through beside it and named for a screen reader. `from` writes "From"
+ * before the price of a product whose variants differ.
+ */
+<Price (
+  cents: number,
+  compareAtCents: number | null = null,
+  currency: string = "USD",
+  from: boolean = false,
+  class: string = "",
+)>
+  <span class={["store-catalog-price", markedDown(cents, compareAtCents) && "is-marked-down", class]}>
+    <span class="store-catalog-price-now">{nowText(cents, currency, from)}</span>
+    <span e:if={markedDown(cents, compareAtCents)} class="sr-only">, was</span>
+    <s e:if={markedDown(cents, compareAtCents)} class="store-catalog-price-was">
+      {formatMoney(compareAtCents ?? 0, currency)}
+    </s>
+  </span>
+</Price>

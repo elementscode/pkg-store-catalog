@@ -1,0 +1,105 @@
+@layer templates {
+  /* The list beside the editor where there is room, above it on a phone. */
+  .store-catalog-collections-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .store-catalog-collections-columns > * {
+    min-width: 0;
+  }
+
+  .store-catalog-collections-handle {
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-collections-none {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  .store-catalog-collections-form {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .store-catalog-collections-label {
+    margin: var(--space-2) 0 0;
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  /* The collection's products in the order the store shows them. */
+  .store-catalog-collections-members {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: store-catalog-collections-member;
+  }
+
+  .store-catalog-collections-member {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    counter-increment: store-catalog-collections-member;
+  }
+
+  .store-catalog-collections-member::before {
+    content: counter(store-catalog-collections-member);
+    min-width: 1.5em;
+    color: var(--ink-dim);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .store-catalog-collections-member-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The select of products to add, with its button on the same line. */
+  .store-catalog-collections-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .store-catalog-collections-add > .native-select {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  /* The Save button with the line its answer is written on. The line is
+     kept when it is empty, so nothing moves when a save answers. */
+  .store-catalog-collections-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .store-catalog-collections-note {
+    flex: 1 1 12rem;
+    min-height: 1.5em;
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+  }
+
+  .store-catalog-collections-note.is-failed {
+    color: var(--danger-ink);
+  }
+}

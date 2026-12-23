@@ -1,0 +1,24 @@
+@layer templates {
+  /* A price, with the price it used to be struck through beside it. */
+  .store-catalog-price {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .store-catalog-price-now {
+    color: var(--ink);
+  }
+
+  /* A marked down price takes the danger ink, the one color a price has. */
+  .store-catalog-price.is-marked-down .store-catalog-price-now {
+    color: var(--danger-ink);
+  }
+
+  .store-catalog-price-was {
+    color: var(--ink-dim);
+    text-decoration: line-through;
+  }
+}

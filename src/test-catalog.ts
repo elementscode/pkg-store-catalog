@@ -13,7 +13,7 @@ export const NO_ID = "00000000-0000-4000-8000-000000000000";
  * @server
  */
 export function allowAll(): void {
-  configure({}, { authorize: () => {} });
+  configure({}, { authorize: () => true });
 }
 
 /** A few letters no other call returns, for a handle or SKU that must be unique. */
