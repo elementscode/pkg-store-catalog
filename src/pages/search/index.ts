@@ -2,7 +2,7 @@ import { Request, Response } from "@elements/app";
 import { productCards } from "../../cards";
 import { listCollections } from "../../collections";
 import { authorize, storeCatalogOptions } from "../../configure";
-import { CardFilter, CardPage, StoreCatalogAction } from "../../models";
+import { CardFilter, CardLinks, CardPage, StoreCatalogAction } from "../../models";
 import { filterFromQuery } from "../../shop-filter";
 
 /* How many cards a search starts with, and each "Show more" adds. */
@@ -24,7 +24,6 @@ const NO_CARDS: CardPage = {
  */
 export interface SearchData {
   title: string;
-  shopPath: string;
   currency: string;
   query: string;
   filter: CardFilter;
@@ -45,6 +44,15 @@ export interface BrowseLink {
 }
 
 /**
+ * The links the search page takes from the app: the store's page of a
+ * product and of a collection, each by its handle, and a photo. The search
+ * form loads the page it is on again with `?q=`, so it needs no link.
+ */
+export interface SearchLinks extends CardLinks {
+  collection: (handle: string) => string;
+}
+
+/**
  * Loads the search page for the query's `q`. The query's `sort`, `min`,
  * `max` and each `opt.<Name>=a,b` choose the order and the filters. It has
  * a route's signature, so it can call redirect(), throw a not-found error,
@@ -62,7 +70,6 @@ export default function load(req: Request, res: Response): SearchData {
 
   return {
     title: query === "" ? "Search" : `Search: ${query}`,
-    shopPath: options.shopPath,
     currency: options.currency,
     query,
     filter,

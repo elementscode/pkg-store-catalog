@@ -1,5 +1,5 @@
 import "./style.css";
-import { CardPhoto } from "../../models";
+import { CardPhoto, PhotoLink } from "../../models";
 
 /** Which photo the gallery shows, by id. Empty shows the first. */
 interface GalleryView {
@@ -10,6 +10,13 @@ interface GalleryView {
    or the first. */
 function shown(photos: CardPhoto[], view: GalleryView): CardPhoto | undefined {
   return photos.find((photo) => photo.id === view.id) ?? photos.at(0);
+}
+
+/* The address of the photo that is showing, or nothing with no photos. */
+function shownSrc(photos: CardPhoto[], view: GalleryView, photo: PhotoLink): string | undefined {
+  const showing = shown(photos, view);
+
+  return showing === undefined ? undefined : photo(showing.id, showing.version);
 }
 
 function isShown(photos: CardPhoto[], view: GalleryView, photo: CardPhoto): boolean {
@@ -30,9 +37,11 @@ function thumbLabel(photos: CardPhoto[], photo: CardPhoto): string {
  * The photos of a product: one large photo in a 4 by 5 box and a strip of
  * small ones that choose it. When the list of photos changes, as when a
  * shopper picks a color, the gallery shows the first of the new list.
+ * `photo` writes a photo's address, and the app gives it.
  */
 <Gallery (
   photos: CardPhoto[],
+  photo: PhotoLink,
   private view: GalleryView = { id: "" },
 )>
   <div class="store-catalog-gallery">
@@ -40,7 +49,7 @@ function thumbLabel(photos: CardPhoto[], photo: CardPhoto): string {
       <img
         e:if={shown(photos, view) !== undefined}
         class="store-catalog-gallery-photo"
-        src={shown(photos, view)?.url}
+        src={shownSrc(photos, view, photo)}
         alt={shown(photos, view)?.alt}
         width={shown(photos, view)?.width}
         height={shown(photos, view)?.height}
@@ -49,19 +58,19 @@ function thumbLabel(photos: CardPhoto[], photo: CardPhoto): string {
       >
     </div>
     <ul e:if={photos.length > 1} class="store-catalog-gallery-strip" aria-label="Photos">
-      <li e:for={photo of photos}>
+      <li e:for={each of photos}>
         <button
           type="button"
-          class={["store-catalog-gallery-thumb", isShown(photos, view, photo) && "is-active"]}
-          aria-label={thumbLabel(photos, photo)}
-          aria-pressed={isShown(photos, view, photo) ? "true" : "false"}
-          onclick={() => view.id = photo.id}
+          class={["store-catalog-gallery-thumb", isShown(photos, view, each) && "is-active"]}
+          aria-label={thumbLabel(photos, each)}
+          aria-pressed={isShown(photos, view, each) ? "true" : "false"}
+          onclick={() => view.id = each.id}
         >
           <img
-            src={photo.url}
+            src={photo(each.id, each.version)}
             alt=""
-            width={photo.width}
-            height={photo.height}
+            width={each.width}
+            height={each.height}
             loading="lazy"
             decoding="async"
           >

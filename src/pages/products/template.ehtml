@@ -1,5 +1,5 @@
 import "./style.css";
-import type { ProductsData } from "./index";
+import type { ProductsData, ProductsLinks } from "./index";
 import { Badge } from "@elements/ui/badge";
 import { Button, ButtonLink } from "@elements/ui/button";
 import { Input } from "@elements/ui/input";
@@ -15,6 +15,10 @@ const STATUS_OPTIONS = [
   ...PRODUCT_STATUSES.map((status) => ({ value: status as string, label: statusName(status) })),
 ];
 
+/* The link to the list with no search and no status: the page's own
+   address with an empty query. */
+const CLEARED = "?";
+
 function isFiltered(data: ProductsData): boolean {
   return data.query !== "" || data.status !== "";
 }
@@ -27,8 +31,10 @@ function productCount(data: ProductsData): string {
   return `${data.total} products`;
 }
 
-/* The address of a page of the list, with the search and the status kept. */
-function pageUrl(data: ProductsData, page: number): string {
+/* The link to a page of the list, with the search and the status kept: a
+   query string, which the browser resolves against the address the page is
+   at. The first page with no filter is "?", that address with no query. */
+function pageQuery(data: ProductsData, page: number): string {
   const params = new URLSearchParams();
 
   if (data.query !== "") {
@@ -43,9 +49,7 @@ function pageUrl(data: ProductsData, page: number): string {
     params.set("page", String(page));
   }
 
-  const text = params.toString();
-
-  return text === "" ? data.path : `${data.path}?${text}`;
+  return `?${params.toString()}`;
 }
 
 function price(row: ProductRow, currency: string): string {
@@ -60,24 +64,28 @@ function price(row: ProductRow, currency: string): string {
  * The merchant's list of products: a search, a status filter and one page
  * of rows, each with the product's first photo, status, number of variants
  * and price. The search, the status and the page are in the address. data
- * is what load() returns.
+ * is what load() returns, and links is where the app routes the editor,
+ * the collections page and a photo.
  */
-<Products (data: ProductsData)>
+<Products (
+  data: ProductsData,
+  links: ProductsLinks,
+)>
   <div class="store-catalog-products stack is-xl">
     <PageHeader
       label="Catalog"
       title={data.title}
       description="Everything the store sells, with its status and price."
     >
-      <ButtonLink slot="actions" href={data.collectionsPath}>Collections</ButtonLink>
-      <ButtonLink slot="actions" href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
+      <ButtonLink slot="actions" href={links.collections}>Collections</ButtonLink>
+      <ButtonLink slot="actions" href={links.newProduct} variant="primary">Add product</ButtonLink>
     </PageHeader>
 
     <TableFrame
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
-      href={(page: number) => pageUrl(data, page)}
+      href={(page: number) => pageQuery(data, page)}
       filtered={isFiltered(data)}
       emptyTitle="No products yet"
       emptyDescription="Add a product to start the catalog."
@@ -86,7 +94,6 @@ function price(row: ProductRow, currency: string): string {
     >
       <ToolbarForm
         slot="toolbar"
-        action={data.path}
         label="Filter products"
         summary={productCount(data)}
       >
@@ -107,8 +114,8 @@ function price(row: ProductRow, currency: string): string {
         <Button slot="actions" type="submit">Filter</Button>
       </ToolbarForm>
 
-      <ButtonLink e:if={isFiltered(data)} slot="empty" href={data.path}>Clear the filters</ButtonLink>
-      <ButtonLink e:else slot="empty" href={`${data.path}/new`} variant="primary">Add product</ButtonLink>
+      <ButtonLink e:if={isFiltered(data)} slot="empty" href={CLEARED}>Clear the filters</ButtonLink>
+      <ButtonLink e:else slot="empty" href={links.newProduct} variant="primary">Add product</ButtonLink>
 
       <Table label="Products">
         <table>
@@ -129,7 +136,7 @@ function price(row: ProductRow, currency: string): string {
                 <div class="store-catalog-products-thumb">
                   <img
                     e:if={row.photo}
-                    src={row.photo.url}
+                    src={links.photo(row.photo.id, row.photo.version)}
                     alt={row.photo.alt}
                     width={row.photo.width}
                     height={row.photo.height}
@@ -138,7 +145,7 @@ function price(row: ProductRow, currency: string): string {
                 </div>
               </TableCell>
               <TableCell wrap>
-                <a class="link-action" href={`${data.path}/${row.id}`}>{row.title}</a>
+                <a class="link-action" href={links.product(row.id)}>{row.title}</a>
               </TableCell>
               <TableCell>
                 <Badge variant={statusBadge(row.status)}>{statusName(row.status)}</Badge>

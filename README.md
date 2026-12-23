@@ -27,19 +27,15 @@ schema.
 
 ```jsoc config.jsoc
 storeCatalog: {
-  path: "/b/products",
-  collectionsPath: "/b/collections",
-  shopPath: "",
-  photoPath: "/photos",
   currency: "USD",
+  lowStockAt: 5,
 },
 ```
 
 No key is a secret and each has a default, listed under Configuration, so the
-same block serves development and production. `path` and `collectionsPath`
-are where the app routes the merchant's pages, `shopPath` is where it routes
-the store's pages (`""` for the root of the site) and `photoPath` is where it
-mounts the photo router.
+same block serves development and production. No key holds a path: the app's
+`index.ts` routes each page, and each wrapper page gives the package's
+template its links.
 
 ### Setup
 
@@ -107,8 +103,10 @@ role is missing.
 
 ### Routes
 
-The store's pages are at the root of the site and the merchant's pages are
-under `/b`. The photo router is mounted at the `photoPath` option.
+The app's `index.ts` decides every path. The store scaffold routes the
+store's pages at the root of the site and the merchant's pages under `/b`,
+and mounts the photo router at `/photos/*`. The router's one route is
+relative, `/:id`, so a photo is at `/photos/<photo id>`.
 
 ```ts index.ts
 import { router as catalogRouter } from "@elements/store-catalog/router";
@@ -131,8 +129,38 @@ app.route("/b/collections", collections);
 `/b/products/new` opens the editor for a new product through the
 `/b/products/:id` route.
 
+The app writes each address once, in a file of its own that a template can
+import, with the same paths as the routes above:
+
+```ts app/shared/links.ts
+/** The address of a photo, at the route the catalog's router is mounted at. */
+export function photo(id: string, version: string): string {
+  return `/photos/${id}?v=${version}`;
+}
+
+/** The store's page of a product. */
+export function product(handle: string): string {
+  return `/products/${handle}`;
+}
+
+/** The store's page of a collection. */
+export function collection(handle: string): string {
+  return `/collections/${handle}`;
+}
+
+/** The merchant's editor of a product. */
+export function editProduct(id: string): string {
+  return `/b/products/${id}`;
+}
+```
+
+The route reads the photo's id alone. `version` is the first 12 characters
+of the hash of the photo's bytes, so a changed photo has a new address and a
+browser keeps each address for a year.
+
 Each route is a wrapper page of two files. The wrapper calls the package's
-`load` and puts the package's template in the app's layout:
+`load`, puts the package's template in the app's layout and gives the
+template its `links`:
 
 ```ts app/pages/b/products/index.ts
 import { Request, Response } from "@elements/app";
@@ -154,6 +182,7 @@ import "./style.css";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import type { ProductsData } from "@elements/store-catalog/pages/products";
 import { Products } from "@elements/store-catalog/pages/products/template";
+import { editProduct, photo } from "#app/shared/links";
 import { Shell } from "#app/shared/site";
 import { SiteLayout } from "#app/shared/templates/site-layout";
 
@@ -167,14 +196,23 @@ import { SiteLayout } from "#app/shared/templates/site-layout";
   </head>
   <body>
     <SiteLayout {shell} active="products">
-      <Products {data} />
+      <Products
+        {data}
+        links={{
+          product: editProduct,
+          newProduct: "/b/products/new",
+          collections: "/b/collections",
+          photo,
+        }}
+      />
     </SiteLayout>
   </body>
 </html>
 ```
 
-The other five wrappers have the same two files with the folder, tag and
-data type of their row in the Pages table.
+`links` is required, so a wrapper that leaves a link out does not compile.
+The other five wrappers have the same two files with the folder, tag, data
+type and links type of their row in the Pages table.
 
 ### Menu
 
@@ -209,6 +247,7 @@ import type { AddDetail } from "@elements/store-catalog/models";
 import type { ProductData } from "@elements/store-catalog/pages/product";
 import { Product } from "@elements/store-catalog/pages/product/template";
 import { EMPTY_FRAME, StoreFrame } from "#app/shared/frame";
+import { collection, photo, product } from "#app/shared/links";
 import { PublicLayout } from "#app/shared/templates/public-layout";
 
 function onAdd(event: CustomEvent<AddDetail>): void {
@@ -226,7 +265,7 @@ function onAdd(event: CustomEvent<AddDetail>): void {
   <body>
     <PublicLayout {frame}>
       <div class="page-shell shop-page" onstore-catalog:add={onAdd}>
-        <Product {data} />
+        <Product {data} links={{ product, collection, photo }} />
       </div>
     </PublicLayout>
   </body>
@@ -239,7 +278,9 @@ own, and the README of `@elements/store-cart` shows them.
 
 **Other packages read the catalog through three functions.** An app's hooks
 call `variantsById(variantIds)` for the title, price and photo of a cart
-line or an inventory row, `findVariantIds(query)` for the inventory page's
+line or an inventory row (the hook builds the photo's address from
+`photoId` and `photoVersion` with the app's `photo` function, and the
+product's address from `handle`), `findVariantIds(query)` for the inventory page's
 search, and `allVariants()` for the product of each line in the store
 metrics. The READMEs of `@elements/store-inventory`, `@elements/store-cart`
 and `@elements/metrics-store` show each hook.
@@ -296,10 +337,6 @@ Options, each a plain value:
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `path` | `string` | `"/products"` | The path the app routes the merchant's pages under. |
-| `collectionsPath` | `string` | `${path}/collections` | The path the app routes the collections page at. The products page links to it. |
-| `shopPath` | `string` | `""` | The path the app routes the store's pages under. |
-| `photoPath` | `string` | `"/photos"` | The path the app routes the photo route under. A photo's URL is `${photoPath}/${photoId}?v=` followed by the first 12 characters of its hash. |
 | `currency` | `string` | `"USD"` | The currency every price is written in. |
 | `lowStockAt` | `number` | `5` | A variant with this many or fewer left is shown as low in stock. |
 
@@ -362,13 +399,13 @@ Imported from `@elements/store-catalog`.
 | `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. |
 | `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
 | `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize): CollectionsState`, `removeCollection(id)` | Reads and the removal of a collection. `collectionsPage` is one page of collections with `members`, `total`, `page` and `pageSize`. `removeCollection` deletes the collection and its list of products, keeps the products, and throws for an id no collection has. |
-| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
+| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. A `Photo` has no address: it has `id` and `version`, which the app's `photo` link takes. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
 | `reorderPhotos(productId, photoIds): Photo[]`, `setPhotoAlt(photoId, alt): Photo`, `setPhotoOptionValue(photoId, optionValueId \| null): Photo`, `removePhoto(photoId): void` | Changes to a product's photos. |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
 | `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }` of one photo. |
 | `productCards(filter?: CardFilter): CardPage` | The cards of active products, with `total` and `facets`. |
 | `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. |
-| `variantsById(variantIds): VariantSummary[]` | Each variant with its product title, variant title, SKU, price, weight, a photo and `active`. |
+| `variantsById(variantIds): VariantSummary[]` | Each variant with its product title, `handle`, variant title, SKU, price, weight, a photo (`photoId`, `photoVersion`, `photoWidth`, `photoHeight`, `photoAlt`, each null with no photo) and `active`. |
 | `allVariants(): VariantSummary[]` | Every variant of every product. |
 | `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, in any case, for products in any status. In the order of product title, then the variant's place. At most `limit` ids, and never more than 1000. An empty query finds none. |
 | `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page address and write it back. |
@@ -402,13 +439,24 @@ shown. `coherentFacets` in `src/facets.ts` decides:
 - A facet with one value is left out.
 
 `@elements/store-catalog/models` exports the types, the enums and the browser
-functions `formatMoney`, `priceRange`, `slugify`, `photoUrl`, `productUrl`,
-`collectionUrl` and `statusName`.
+functions `formatMoney`, `priceRange`, `slugify`, `versionOf` and
+`statusName`. It also exports the two link types the templates share:
+
+```ts
+type PhotoLink = (id: string, version: string) => string;
+
+interface CardLinks {
+  product: (handle: string) => string;
+  photo: PhotoLink;
+}
+```
 
 ## Photos
 
 `@elements/store-catalog/router` exports `router`, which has one route,
-`GET /:id`. Mount it at `${photoPath}/*`, as "Integration" shows. The
+`GET /:id`. The route is relative, so the app mounts the router at the path
+it wants, as "Integration" shows, and writes the same path in the `photo`
+link it gives each page and template. The
 route sends the stored bytes with `Content-Type`, `Content-Length`,
 `Cache-Control: public, max-age=31536000, immutable` and an `ETag` made from
 the hash. It answers `304` to a matching `If-None-Match` without reading the
@@ -417,24 +465,46 @@ the file from running. The package resizes no image.
 
 ## Pages
 
-Each page is a `load` function and a template with one attribute, `data`.
+Each page is a `load` function and a template with two attributes: `data`,
+which is what `load` returns, and `links`, which the app's wrapper page
+writes. Both are required. The Route column is where the store scaffold
+routes the page. An app routes each page where it wants, with the same
+params.
 
-| Folder | Tag | Data type | Route | `load` reads |
-|---|---|---|---|---|
-| `collection` | `<Collection>` | `CollectionData` | `${shopPath}/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
-| `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle`; query `variant` |
-| `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
-| `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` |
-| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id`, where `:id` is a product id or `new` | `params.id` |
-| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | query `page` |
+| Folder | Tag | Data type | Links type | Route | `load` reads |
+|---|---|---|---|---|---|
+| `collection` | `<Collection>` | `CollectionData` | `CollectionLinks` | `/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
+| `product` | `<Product>` | `ProductData` | `ProductLinks` | `/products/:handle` | `params.handle`; query `variant` |
+| `search` | `<Search>` | `SearchData` | `SearchLinks` | `/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
+| `products` | `<Products>` | `ProductsData` | `ProductsLinks` | `/b/products` | query `q`, `status`, `page` |
+| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `ProductEditorLinks` | `/b/products/:id`, where `:id` is a product id or `new` | `params.id` |
+| `collections` | `<Collections>` | `CollectionsData` | `CollectionsLinks` | `/b/collections` | query `page` |
+
+The page's `index.ts` exports its links type and its data type:
+
+| Links type | Members |
+|---|---|
+| `CollectionLinks` | `product: (handle: string) => string`, `photo: PhotoLink` |
+| `ProductLinks` | `product: (handle: string) => string`, `collection: (handle: string) => string`, `photo: PhotoLink` |
+| `SearchLinks` | `product: (handle: string) => string`, `collection: (handle: string) => string`, `photo: PhotoLink` |
+| `ProductsLinks` | `product: (id: string) => string` (the editor of a product), `newProduct: string`, `collections: string`, `photo: PhotoLink` |
+| `ProductEditorLinks` | `products: string`, `product: (id: string) => string` (the editor of a product), `storeProduct: (handle: string) => string`, `photo: PhotoLink` |
+| `CollectionsLinks` | `products: string`, `storeCollection: (handle: string) => string` |
+
+A page writes no other address. A filter, a sort, a search and the number of
+a page are a query string on the address the page is at (`?q=pot&page=2`),
+which the browser resolves, so none of them needs a link. The search form
+has no `action` and loads the page it is on with `?q=`. Saving a new product
+in the editor returns the product, and the template then opens
+`links.product` of its id.
 
 The menu entries and a wrapper page are under "Integration".
 
 `min` and `max` are prices in units of the currency with no cents, such as `min=20`. The
 products page reads one page of 25 products and their count, and its search,
-status and page are in the address. It links to `collectionsPath`. An app
-that leaves that option out routes the collections page at
-`${path}/collections`, before `${path}/:id`.
+status and page are in the address. An app that routes the collections page
+under the products page's path, such as `/b/products/collections`, routes it
+before `/b/products/:id`.
 
 The product page writes the picked variant's id to the address
 (`?variant=`) each time a shopper picks an option value, replacing the
@@ -486,13 +556,18 @@ Imported from `@elements/store-catalog/templates/<name>`.
 
 | Name | Tag | Attributes |
 |---|---|---|
-| `product-card` | `<ProductCard>` | `card: ProductCard`, `href: string`, `currency = "USD"`, `eager = false` |
-| `product-grid` | `<ProductGrid>` | `cards: ProductCard[]`, `shopPath = ""`, `currency = "USD"`, `columns: 3 \| 4 = 4` |
+| `product-card` | `<ProductCard>` | `card: ProductCard`, `href: string`, `photo: PhotoLink`, `currency = "USD"`, `eager = false` |
+| `product-grid` | `<ProductGrid>` | `cards: ProductCard[]`, `links: CardLinks`, `currency = "USD"`, `columns: 3 \| 4 = 4` |
 | `price` | `<Price>` | `cents: number`, `compareAtCents: number \| null = null`, `currency = "USD"`, `from = false`, `class = ""` |
-| `gallery` | `<Gallery>` | `photos: CardPhoto[]` (a `Photo` is accepted) |
+| `gallery` | `<Gallery>` | `photos: CardPhoto[]` (a `Photo` is accepted), `photo: PhotoLink` |
 | `option-picker` | `<OptionPicker>` | `options: ProductOption[]`, `selected: Record<optionId, valueId>` (the template writes to it), `states: Record<valueId, ValueStock> = {}` |
 | `specs-table` | `<SpecsTable>` | `specs: Spec[]`, `label = "Specifications"` |
-| `card-browser` | `<CardBrowser>` | `filter: CardFilter`, `page: CardPage`, `shopPath = ""`, `currency = "USD"`, `pageSize = 24` |
+| `card-browser` | `<CardBrowser>` | `filter: CardFilter`, `page: CardPage`, `links: CardLinks`, `currency = "USD"`, `pageSize = 24` |
+
+`href`, `photo` and `links` are required and have no default: the app gives
+them where it uses the template. A home page that shows a grid writes
+`<ProductGrid {cards} links={{ product, photo }} />` with the two functions
+of its `app/shared/links.ts`.
 
 A photo is drawn in a 4 by 5 box with `object-fit: cover`, with its `width`
 and `height` attributes, and with `loading="lazy"` except in the first row of
@@ -500,8 +575,8 @@ a grid and the large photo of a gallery. `<CardBrowser>` is the grid with the
 filter panel and the sort select that the collection and search pages use. A
 facet with more than eight values lists the first eight and every ticked
 one, with a "Show all" button for the rest. A change of filter calls the rpc
-`shopCards` and writes the filter to the page
-address with `history.replaceState`. The grid stays fully drawn while the
+`shopCards` and writes the filter to the query string of the address the
+page is at, with `history.replaceState`. The grid stays fully drawn while the
 request runs. A card is known by its `id`, so a card in both the old and the
 new list keeps its elements, and a grid decides which photos load at once
 from the cards it is first drawn with, so no photo already in the page is

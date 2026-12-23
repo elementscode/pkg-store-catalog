@@ -1,5 +1,5 @@
 import { Request, Response } from "@elements/app";
-import { authorize, storeCatalogOptions } from "../../configure";
+import { authorize } from "../../configure";
 import { ProductStatus, StoreCatalogAction } from "../../models";
 import { listProducts } from "../../products";
 import { COLLECTIONS_PAGE_SIZE, CollectionsState, collectionsPage } from "../../collections";
@@ -15,15 +15,18 @@ export interface CollectionProduct {
 }
 
 /**
- * What the collections page shows. path is where the app routes the
- * merchant's pages, collectionsPath where it routes this page, and shopPath
- * where it routes the store's.
+ * The links the collections page takes from the app: the products page,
+ * and the store's page of a collection, by its handle. The page of the
+ * list is a query string on the page's own address, so it needs no link.
  */
+export interface CollectionsLinks {
+  products: string;
+  storeCollection: (handle: string) => string;
+}
+
+/** What the collections page shows. */
 export interface CollectionsData {
   title: string;
-  path: string;
-  collectionsPath: string;
-  shopPath: string;
 
   /**
    * One page of the collections, from `?page=`, with how many there are in
@@ -52,17 +55,12 @@ function queryPage(value: unknown): number {
 export default function load(req: Request, res: Response): CollectionsData {
   authorize(StoreCatalogAction.ManageCollections);
 
-  const options = storeCatalogOptions();
-
   const products = listProducts({ limit: MOST_PRODUCTS }).map((row) => {
     return { id: row.id, title: row.title, status: row.status };
   });
 
   return {
     title: "Collections",
-    path: options.path,
-    collectionsPath: options.collectionsPath,
-    shopPath: options.shopPath,
     state: collectionsPage(queryPage(req.query.page), COLLECTIONS_PAGE_SIZE),
     products,
   };

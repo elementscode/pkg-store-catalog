@@ -289,9 +289,11 @@ test("products", () => {
     const draft = saveProduct({ title: `Stoneware Draft ${unique()}` });
 
     saveVariant({ id: variants[3].id, priceCents: 19800 });
-    makePhoto(product.id, "Second", 640);
 
-    const first = makePhoto(product.id, "First");
+    const second = makePhoto(product.id, "Second", 640);
+
+    makePhoto(product.id, "First");
+
     const rows = listProducts({ query: "stoneware" });
     const row = rows.find((each) => each.id === product.id);
     const drafts = listProducts({ status: ProductStatus.Draft, query: "stoneware" });
@@ -302,7 +304,7 @@ test("products", () => {
     equal(row?.priceToCents, 19800);
     equal(row?.photo?.alt, "Second");
     equal(row?.photo?.width, 640);
-    assert(first.url.startsWith(`/photos/${first.id}?v=`), "a photo's address has its id and version");
+    equal(row?.photo?.version, second.version, "a row's photo has the version of its bytes");
     equal(drafts.some((each) => each.id === draft.id), true);
     equal(drafts.some((each) => each.id === product.id), false);
     equal(listProducts({ query: variants[0].sku }).map((each) => each.id), [product.id]);

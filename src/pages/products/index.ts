@@ -1,21 +1,33 @@
 import { Request, Response } from "@elements/app";
 import { authorize, storeCatalogOptions } from "../../configure";
-import { PRODUCT_STATUSES, ProductRow, ProductStatus, StoreCatalogAction } from "../../models";
+import {
+  PRODUCT_STATUSES,
+  PhotoLink,
+  ProductRow,
+  ProductStatus,
+  StoreCatalogAction,
+} from "../../models";
 import { countProducts, listProducts } from "../../products";
 
 /* How many products one page of the list shows. */
 const PAGE_SIZE = 25;
 
 /**
- * What the merchant's list of products shows. path is where the app routes
- * the merchant's pages.
+ * The links the products page takes from the app: the editor of a product,
+ * by its id, the editor of a new product, the collections page, and a
+ * photo. The search, the status and the page are a query string on the
+ * page's own address, so they need no link.
  */
+export interface ProductsLinks {
+  product: (id: string) => string;
+  newProduct: string;
+  collections: string;
+  photo: PhotoLink;
+}
+
+/** What the merchant's list of products shows. */
 export interface ProductsData {
   title: string;
-  path: string;
-
-  /** Where the app routes the collections page. */
-  collectionsPath: string;
   currency: string;
 
   /** One page of the products that match the search and the status, newest first. */
@@ -87,8 +99,6 @@ export default function load(req: Request, res: Response): ProductsData {
 
   return {
     title: "Products",
-    path: options.path,
-    collectionsPath: options.collectionsPath,
     currency: options.currency,
     products: listProducts({ ...filter, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }),
     total,

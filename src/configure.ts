@@ -5,25 +5,6 @@ import { StoreCatalogAction } from "./models";
  * Plain values from the app's config.jsoc, passed as `config.storeCatalog`.
  */
 export interface StoreCatalogOptions {
-  /** The path the app routes the merchant's pages under. Links in those pages start with it. */
-  path?: string;
-
-  /**
-   * The path the app routes the collections page at. Left out, it is
-   * `${path}/collections`.
-   */
-  collectionsPath?: string;
-
-  /**
-   * The path the app routes the store's pages under, "" for the root. A
-   * product is at `${shopPath}/products/:handle`, a collection at
-   * `${shopPath}/collections/:handle` and search at `${shopPath}/search`.
-   */
-  shopPath?: string;
-
-  /** The path the app routes the photo route under. A photo is at `${photoPath}/:id`. */
-  photoPath?: string;
-
   /** The currency every price is written in. */
   currency?: string;
 
@@ -56,10 +37,6 @@ export interface StoreCatalogHooks {
 }
 
 const DEFAULTS: Required<StoreCatalogOptions> = {
-  path: "/products",
-  collectionsPath: "/products/collections",
-  shopPath: "",
-  photoPath: "/photos",
   currency: "USD",
   lowStockAt: 5,
 };
@@ -76,7 +53,6 @@ let hooks: StoreCatalogHooks = {};
  */
 export function configure(opts?: StoreCatalogOptions, fns?: StoreCatalogHooks): void {
   options = { ...DEFAULTS, ...opts };
-  options.collectionsPath = opts?.collectionsPath || `${options.path}/collections`;
   hooks = { ...fns };
 }
 

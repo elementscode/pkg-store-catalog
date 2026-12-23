@@ -1,5 +1,4 @@
 import { NotFoundError, Sql, ValidationError, db, sql } from "@elements/app";
-import { storeCatalogOptions } from "./configure";
 import {
   CardPhoto,
   OptionInput,
@@ -17,8 +16,8 @@ import {
   SpecInput,
   Variant,
   VariantInput,
-  photoUrl,
   slugify,
+  versionOf,
 } from "./models";
 import { listPhotos } from "./photos";
 
@@ -261,7 +260,7 @@ function productRowOf(row: ProductRow & PhotoColumns): ProductRow {
       width: row.photoWidth ?? 0,
       height: row.photoHeight ?? 0,
       alt: row.photoAlt ?? "",
-      url: photoUrl(storeCatalogOptions().photoPath, row.photoId, row.photoHash ?? ""),
+      version: versionOf(row.photoHash ?? ""),
     };
   }
 

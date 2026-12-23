@@ -1,5 +1,4 @@
 import { Sql, db, sql } from "@elements/app";
-import { storeCatalogOptions } from "./configure";
 import { FacetCoverage, FacetRow, coherentFacets } from "./facets";
 import {
   CARD_SORTS,
@@ -12,7 +11,7 @@ import {
   ProductStatus,
   Swatch,
   VariantSummary,
-  photoUrl,
+  versionOf,
 } from "./models";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -192,14 +191,13 @@ function countCards(filter: CardFilter): number {
   `.firstOrThrow().total;
 }
 
-interface CardPhotoRow extends Omit<CardPhoto, "url"> {
+interface CardPhotoRow extends Omit<CardPhoto, "version"> {
   productId: string;
   hash: string;
 }
 
 /* The first two photos of each product. */
 function cardPhotos(productIds: string[]): Map<string, CardPhoto[]> {
-  const photoPath = storeCatalogOptions().photoPath;
   const byProduct = new Map<string, CardPhoto[]>();
 
   const rows = db.query<CardPhotoRow>`
@@ -232,7 +230,7 @@ function cardPhotos(productIds: string[]): Map<string, CardPhoto[]> {
       width: row.width,
       height: row.height,
       alt: row.alt,
-      url: photoUrl(photoPath, row.id, row.hash),
+      version: versionOf(row.hash),
     });
 
     byProduct.set(row.productId, photos);
@@ -422,8 +420,7 @@ export function relatedCards(productId: string, limit: number = 4): ProductCard[
   return page.cards.filter((card) => card.id !== productId).slice(0, limit);
 }
 
-interface SummaryRow extends Omit<VariantSummary, "photoUrl"> {
-  photoId: string | null;
+interface SummaryRow extends Omit<VariantSummary, "photoVersion"> {
   photoHash: string | null;
 }
 
@@ -431,8 +428,6 @@ interface SummaryRow extends Omit<VariantSummary, "photoUrl"> {
    one photo: a photo of the variant itself, or of one of its option values,
    or one tied to nothing, or the product's first. */
 function summaries(condition: Sql): VariantSummary[] {
-  const photoPath = storeCatalogOptions().photoPath;
-
   const rows = db.query<SummaryRow>`
     select
       v.id as variantId,
@@ -489,11 +484,11 @@ function summaries(condition: Sql): VariantSummary[] {
   `.all();
 
   return rows.map((row) => {
-    const { photoId, photoHash, ...rest } = row;
+    const { photoHash, ...rest } = row;
 
     return {
       ...rest,
-      photoUrl: photoId === null ? null : photoUrl(photoPath, photoId, photoHash ?? ""),
+      photoVersion: photoHash === null ? null : versionOf(photoHash),
     };
   });
 }

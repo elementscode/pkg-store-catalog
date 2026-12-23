@@ -204,7 +204,11 @@ export interface CollectionInput {
   position?: number;
 }
 
-/** A photo without its bytes. url is where the photo route serves it. */
+/**
+ * A photo without its bytes. version is the start of the hash of its bytes,
+ * so a changed photo has a new version. A template turns the id and the
+ * version into the photo's address with the `photo` link the app gives it.
+ */
 export interface Photo {
   id: string;
   productId: string;
@@ -217,7 +221,7 @@ export interface Photo {
   position: number;
   byteSize: number;
   hash: string;
-  url: string;
+  version: string;
 }
 
 /**
@@ -242,13 +246,32 @@ export interface PhotoBytes {
   hash: string;
 }
 
-/** A photo as a card or a cart line shows it. */
+/** A photo as a card or a cart line shows it. version is the start of the hash of its bytes. */
 export interface CardPhoto {
   id: string;
   width: number;
   height: number;
   alt: string;
-  url: string;
+  version: string;
+}
+
+/**
+ * The address of a photo, from its id and its version. The app writes it
+ * beside the route it mounts the package's router at, so the two agree:
+ * with `app.route("/photos/*", router)` it is
+ * `(id, version) => `/photos/${id}?v=${version}``. The route reads the id
+ * alone. The version makes a changed photo a new address, which lets a
+ * browser keep each one for a year.
+ */
+export type PhotoLink = (id: string, version: string) => string;
+
+/**
+ * The links a grid of product cards needs: the store's page of a product,
+ * by its handle, and a photo.
+ */
+export interface CardLinks {
+  product: (handle: string) => string;
+  photo: PhotoLink;
 }
 
 /** A color a product comes in: the option value and the color it is drawn with. */
@@ -324,7 +347,8 @@ export interface CardPage {
 /**
  * A variant as a cart, an order or a stock list names it. variantTitle is
  * "5.5 qt / Moss", and "" for a product with no options. active is whether
- * the product is on sale.
+ * the product is on sale. photoId and photoVersion are what the app's photo
+ * link takes, and handle is what its product link takes.
  */
 export interface VariantSummary {
   variantId: string;
@@ -336,7 +360,8 @@ export interface VariantSummary {
   priceCents: number;
   compareAtCents: number | null;
   weightGrams: number;
-  photoUrl: string | null;
+  photoId: string | null;
+  photoVersion: string | null;
   photoWidth: number | null;
   photoHeight: number | null;
   photoAlt: string | null;
@@ -432,19 +457,9 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** The address of a photo: the photo path, its id and the start of its hash. */
-export function photoUrl(photoPath: string, photoId: string, hash: string): string {
-  return `${photoPath}/${photoId}?v=${hash.slice(0, 12)}`;
-}
-
-/** The address of a product's page in the store. */
-export function productUrl(shopPath: string, handle: string): string {
-  return `${shopPath}/products/${handle}`;
-}
-
-/** The address of a collection's page in the store. */
-export function collectionUrl(shopPath: string, handle: string): string {
-  return `${shopPath}/collections/${handle}`;
+/** The version of a photo: the start of the hash of its bytes. */
+export function versionOf(hash: string): string {
+  return hash.slice(0, 12);
 }
 
 /** What a status is called on a page: "Draft", "Active", "Archived". */

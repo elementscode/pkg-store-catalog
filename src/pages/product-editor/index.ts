@@ -1,16 +1,23 @@
 import { Request, Response } from "@elements/app";
 import { authorize, storeCatalogOptions } from "../../configure";
-import { ProductDetail, StoreCatalogAction } from "../../models";
+import { PhotoLink, ProductDetail, StoreCatalogAction } from "../../models";
 import { productDetail } from "../../products";
 
 /**
- * What the product editor shows. path is where the app routes the
- * merchant's pages and shopPath where it routes the store's.
+ * The links the product editor takes from the app: the products page, the
+ * editor of a product, by its id, which a new product opens in once it is
+ * saved, the store's page of a product, by its handle, and a photo.
  */
+export interface ProductEditorLinks {
+  products: string;
+  product: (id: string) => string;
+  storeProduct: (handle: string) => string;
+  photo: PhotoLink;
+}
+
+/** What the product editor shows. */
 export interface ProductEditorData {
   title: string;
-  path: string;
-  shopPath: string;
   currency: string;
 
   /** The product with its options, variants, specs and photos, or null for a new product. */
@@ -33,8 +40,6 @@ export default function load(req: Request, res: Response): ProductEditorData {
 
   return {
     title: detail ? detail.product.title : "Add a product",
-    path: options.path,
-    shopPath: options.shopPath,
     currency: options.currency,
     detail,
   };

@@ -1,8 +1,8 @@
 import "./style.css";
-import type { ProductData } from "./index";
+import type { ProductData, ProductLinks } from "./index";
 import { Button } from "@elements/ui/button";
 import { NumberInput } from "@elements/ui/number-input";
-import { ValueStock, Variant, collectionUrl } from "../../models";
+import { ValueStock, Variant } from "../../models";
 import {
   availableOf,
   dispatchAdd,
@@ -145,23 +145,25 @@ function paragraphs(description: string): string[] {
  * and under those other products of its collection. The add button
  * dispatches the bubbling event `store-catalog:add` with the picked
  * variant's id, the quantity and `waitUntil` in its detail: an app listens
- * for it and adds the variant to its cart. data is what load() returns.
+ * for it and adds the variant to its cart. data is what load() returns,
+ * and links is where the app routes a product, a collection and a photo.
  */
 <Product (
   data: ProductData,
+  links: ProductLinks,
   private pick: Pick = startPick(data),
 )>
   <div class="store-catalog-product">
     <div>
       <ol e:if={data.collection !== null} class="store-catalog-product-trail" aria-label="Breadcrumb">
         <li>
-          <a href={collectionUrl(data.shopPath, data.collection?.handle ?? "")}>{data.collection?.title}</a>
+          <a href={links.collection(data.collection?.handle ?? "")}>{data.collection?.title}</a>
         </li>
         <li aria-current="page">{data.product.title}</li>
       </ol>
 
       <div class="store-catalog-product-main">
-        <Gallery photos={photosFor(data.photos, picked(data, pick))} />
+        <Gallery photos={photosFor(data.photos, picked(data, pick))} photo={links.photo} />
 
         <div class="store-catalog-product-info">
           <header class="store-catalog-product-head">
@@ -229,7 +231,7 @@ function paragraphs(description: string): string[] {
 
     <section e:if={data.related.length > 0} class="store-catalog-product-related">
       <h2>More from {data.collection?.title}</h2>
-      <ProductGrid cards={data.related} shopPath={data.shopPath} currency={data.currency} />
+      <ProductGrid cards={data.related} {links} currency={data.currency} />
     </section>
   </div>
 </Product>

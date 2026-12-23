@@ -1,5 +1,5 @@
 import "./style.css";
-import type { ProductEditorData } from "./index";
+import type { ProductEditorData, ProductEditorLinks } from "./index";
 import { File, redirect } from "@elements/app";
 import { Alert, AlertAction } from "@elements/ui/alert";
 import {
@@ -30,7 +30,6 @@ import {
   Spec,
   Variant,
   VariantInput,
-  productUrl,
   statusBadge,
   statusName,
 } from "../../models";
@@ -117,7 +116,7 @@ interface SpecRow {
 
 interface PhotoRow {
   id: string;
-  url: string;
+  version: string;
   width: number;
   height: number;
   alt: string;
@@ -213,7 +212,7 @@ function toSpecRow(spec: Spec): SpecRow {
 function toPhotoRow(photo: Photo): PhotoRow {
   return {
     id: photo.id,
-    url: photo.url,
+    version: photo.version,
     width: photo.width,
     height: photo.height,
     alt: photo.alt,
@@ -515,7 +514,7 @@ function fail(note: Note, error: unknown): void {
 }
 
 /* Saves the details. A new product then opens in the whole editor. */
-function onSaveDetails(data: ProductEditorData, editor: Editor): void {
+function onSaveDetails(links: ProductEditorLinks, editor: Editor): void {
   const details = editor.details;
 
   begin(editor.detailsNote);
@@ -533,7 +532,7 @@ function onSaveDetails(data: ProductEditorData, editor: Editor): void {
 
     if (isNew(editor)) {
       editor.detailsNote.saving = false;
-      redirect(`${data.path}/${saved.id}`);
+      redirect(links.product(saved.id));
 
       return;
     }
@@ -725,21 +724,23 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
  * The product editor: the details of a product, and for a saved product its
  * options, the grid of its variants, its specs and its photos, each with a
  * save of its own. A save of one section keeps what is typed in the others.
- * data is what load() returns.
+ * data is what load() returns, and links is where the app routes the
+ * products page, the editor, the store's page of a product and a photo.
  */
 <ProductEditor (
   data: ProductEditorData,
+  links: ProductEditorLinks,
   private editor: Editor = toEditor(data.detail),
 )>
   <div class="store-catalog-product-editor stack is-xl">
-    <PageHeader label="Product" title={heading(editor)} backHref={data.path} backText="Products">
+    <PageHeader label="Product" title={heading(editor)} backHref={links.products} backText="Products">
       <Badge e:if={!isNew(editor)} slot="badge" variant={statusBadge(editor.status)}>
         {statusName(editor.status)}
       </Badge>
       <ButtonLink
         e:if={isActive(editor)}
         slot="actions"
-        href={productUrl(data.shopPath, editor.handle)}
+        href={links.storeProduct(editor.handle)}
       >
         View in store
       </ButtonLink>
@@ -747,7 +748,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
 
     <Card>
       <CardContent>
-        <form onsubmit={() => onSaveDetails(data, editor)}>
+        <form onsubmit={() => onSaveDetails(links, editor)}>
           <FormSection title="Details" description="What the store says about the product.">
             <Field label="Title">
               <Input name="title" value={editor.details.title} placeholder="Enamel Pot" />
@@ -1068,7 +1069,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
             <li e:for={photo of editor.photos} class="store-catalog-product-editor-photo">
               <div class="store-catalog-product-editor-frame">
                 <img
-                  src={photo.url}
+                  src={links.photo(photo.id, photo.version)}
                   alt={photo.alt}
                   width={photo.width}
                   height={photo.height}

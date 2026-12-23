@@ -31,7 +31,16 @@ import { Price } from "./templates/price";
 import { ProductCard } from "./templates/product-card";
 import { ProductGrid, eagerIds } from "./templates/product-grid";
 import { SpecsTable } from "./templates/specs-table";
-import { allowAll, makePhoto, makePot, makeProduct, png, unique } from "./test-catalog";
+import {
+  SHOP_LINKS,
+  allowAll,
+  makePhoto,
+  makePot,
+  makeProduct,
+  png,
+  strayAddresses,
+  unique,
+} from "./test-catalog";
 
 const RESPONSE = {} as unknown as Response;
 
@@ -215,7 +224,7 @@ test("store pages", () => {
     const { pot, mug, collection } = makeShop();
     const variants = listVariants(pot.product.id);
 
-    configure({ shopPath: "/shop", currency: "USD", lowStockAt: 3 }, {
+    configure({ currency: "USD", lowStockAt: 3 }, {
       authorize: () => true,
       availability: (ids) => {
         return { [ids[0]]: 0, [ids[1]]: 2 };
@@ -225,7 +234,6 @@ test("store pages", () => {
     const data = productLoad(request({ handle: pot.product.handle }), RESPONSE);
 
     equal(data.title, pot.product.title);
-    equal(data.shopPath, "/shop");
     equal(data.lowStockAt, 3);
     equal(data.variants.length, 4);
     equal(data.availability, {
@@ -291,7 +299,7 @@ test("store pages", () => {
 
     saveVariant({ id: variants[1].id, priceCents: 12800, compareAtCents: 14800 });
 
-    configure({ shopPath: "/shop" }, {
+    configure({}, {
       authorize: () => true,
       availability: (ids) => {
         return { [ids[0]]: 0, [ids[1]]: 2 };
@@ -299,7 +307,7 @@ test("store pages", () => {
     });
 
     const data = productLoad(request({ handle: pot.product.handle }), RESPONSE);
-    const page = new Product({ data }).toHtml();
+    const page = new Product({ data, links: SHOP_LINKS }).toHtml();
 
     assert(page.includes(`${pot.product.title}</h1>`), "the title is the heading");
     assert(page.includes("Hearthside"), "the vendor is above the title");
@@ -312,8 +320,10 @@ test("store pages", () => {
     assert(page.includes("width='800'") && page.includes("height='1000'"), "the photo states its size");
     assert(page.includes("<p>Cast iron.</p>") && page.includes("<p>Made to last.</p>"), "the description");
     assert(page.includes("Enameled cast iron"), "the specs");
-    assert(page.includes(`href='/shop/products/${mug.handle}'`), "a related product links under the shop path");
-    assert(page.includes(`href='/shop/collections/${data.collection?.handle}'`), "the trail links to the collection");
+    assert(page.includes(`href='/t-shop/p/${mug.handle}'`), "a related product links where the app says");
+    assert(page.includes(`href='/t-shop/c/${data.collection?.handle}'`), "the trail links to the collection");
+    assert(page.includes(`src='/t-img/${data.photos[0].id}/${data.photos[0].version}'`), "a photo's address is the app's");
+    equal(strayAddresses(page), []);
   });
 
   test("a product whose every variant is sold out says so on its button", () => {
@@ -326,7 +336,7 @@ test("store pages", () => {
       },
     });
 
-    const page = new Product({ data: productLoad(request({ handle: mug.handle }), RESPONSE) }).toHtml();
+    const page = new Product({ data: productLoad(request({ handle: mug.handle }), RESPONSE), links: SHOP_LINKS }).toHtml();
 
     assert(page.includes("Sold out"), "the button and the stock line say sold out");
     assert(!page.includes("Add to bag"), "the add label is not shown");
@@ -356,16 +366,18 @@ test("store pages", () => {
   });
 
   test("the collection page shows its title, the filters it offers and a card for each product", () => {
-    configure({ shopPath: "/shop" }, { authorize: () => true });
+    allowAll();
 
     const { collection, pot } = makeShop();
     const data = collectionLoad(request({ handle: collection.handle }, { "opt.Color": "Clay" }), RESPONSE);
-    const page = new Collection({ data }).toHtml();
+    const page = new Collection({ data, links: SHOP_LINKS }).toHtml();
 
     assert(page.includes(`${collection.title}</h1>`), "the title is the heading");
     assert(page.includes("Pots, pans and mugs."), "the description");
     assert(page.includes("1 product"), "how many products match");
-    assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "the card links to the product");
+    assert(page.includes(`href='/t-shop/p/${pot.product.handle}'`), "the card links to the product");
+    assert(page.includes("src='/t-img/"), "a card's photo has the app's address");
+    equal(strayAddresses(page), []);
     assert(page.includes("From $148") || page.includes("$148"), "the card has its price");
     assert(page.includes("Color Clay, 1 products, shown"), "the ticked value is marked");
     assert(page.includes("Color Moss, 1 products, not shown"), "the other value is offered");
@@ -374,7 +386,7 @@ test("store pages", () => {
   });
 
   test("the search page finds products for q, and asks for a search without one", () => {
-    configure({ shopPath: "/shop" }, { authorize: () => true });
+    allowAll();
 
     const { pot } = makeShop();
     const word = pot.product.handle.split("-").at(-1) ?? "";
@@ -391,15 +403,17 @@ test("store pages", () => {
     assert(none.collections.length > 0 && none.collections.length <= 8, "no match offers collections");
     equal(blank.collections, none.collections);
 
-    const page = new Search({ data: found }).toHtml();
-    const empty = new Search({ data: none }).toHtml();
+    const page = new Search({ data: found, links: SHOP_LINKS }).toHtml();
+    const empty = new Search({ data: none, links: SHOP_LINKS }).toHtml();
 
-    assert(page.includes("action='/shop/search'"), "the form searches under the shop path");
+    assert(!page.includes("action="), "the form searches the page it is on");
     equal(page.split(">1 product<").length - 1, 1, "the count of matches is said once");
-    assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "the match is a card");
+    assert(page.includes(`href='/t-shop/p/${pot.product.handle}'`), "the match is a card");
+    equal(strayAddresses(page), []);
     assert(empty.includes("No products match"), "no match says so");
-    assert(empty.includes(`href='/shop/collections/${none.collections[0].handle}'`), "and links to a collection");
-    assert(new Search({ data: blank }).toHtml().includes("Search by a product"), "a blank search asks for one");
+    assert(empty.includes(`href='/t-shop/c/${none.collections[0].handle}'`), "and links to a collection");
+    equal(strayAddresses(empty), []);
+    assert(new Search({ data: blank, links: SHOP_LINKS }).toHtml().includes("Search by a product"), "a blank search asks for one");
   });
 
   test("a card that stays in a grid after its cards change keeps the attributes of its photo", () => {
@@ -425,7 +439,7 @@ test("store pages", () => {
       const byHandle: Record<string, string[]> = {};
 
       for (const item of html.split("<li").slice(1)) {
-        const handle = cards.find((card) => item.includes(`/products/${card.handle}'`))?.handle ?? "";
+        const handle = cards.find((card) => item.includes(`/t-shop/p/${card.handle}'`))?.handle ?? "";
 
         byHandle[handle] = item.match(/<img[^>]*>/g) ?? [];
       }
@@ -434,7 +448,7 @@ test("store pages", () => {
     };
 
     const shown = [...cards];
-    const grid = new ProductGrid({ cards: shown });
+    const grid = new ProductGrid({ cards: shown, links: SHOP_LINKS });
     const before = photosOf(grid.toHtml());
 
     // A filter that drops the first two cards and a sort that turns the
@@ -459,7 +473,7 @@ test("store pages", () => {
     const { collection, pot } = makeShop();
     const data = productLoad(request({ handle: pot.product.handle }), RESPONSE);
     const cards = collectionLoad(request({ handle: collection.handle }), RESPONSE).page.cards;
-    const card = new ProductCard({ card: cards[0], href: "/p/pot" }).toHtml();
+    const card = new ProductCard({ card: cards[0], href: "/p/pot", photo: SHOP_LINKS.photo }).toHtml();
     const picker = new OptionPicker({
       options: data.options,
       selected: firstSelection(data),
@@ -470,13 +484,14 @@ test("store pages", () => {
     assert(card.includes("loading='lazy'"), "a card's photo loads when it is near");
     assert(card.includes("width='800'") && card.includes("height='1000'"), "the photo states its size");
     assert(card.includes("Moss") && card.includes("Clay"), "the colors are named");
-    assert(new ProductGrid({ cards, shopPath: "/shop" }).toHtml().includes("/shop/products/"), "the grid links");
+    assert(card.includes("src='/t-img/"), "the card's photo has the address it is told");
+    assert(new ProductGrid({ cards, links: SHOP_LINKS }).toHtml().includes("/t-shop/p/"), "the grid links");
     assert(new Price({ cents: 12800, compareAtCents: 14800 }).toHtml().includes("$148</s>"), "the old price");
     assert(!new Price({ cents: 12800, compareAtCents: 12800 }).toHtml().includes("</s>"), "no markdown, no old price");
     assert(new Price({ cents: 12800, from: true }).toHtml().includes("From $128"), "a range says from");
-    assert(new Gallery({ photos: data.photos }).toHtml().includes("Show photo 2 of 2"), "the strip of photos");
+    assert(new Gallery({ photos: data.photos, photo: SHOP_LINKS.photo }).toHtml().includes("Show photo 2 of 2"), "the strip of photos");
 
-    const alone = new Gallery({ photos: data.photos.slice(0, 1) }).toHtml();
+    const alone = new Gallery({ photos: data.photos.slice(0, 1), photo: SHOP_LINKS.photo }).toHtml();
 
     assert(alone.includes("store-catalog-gallery-photo"), "one photo is still the large photo");
     assert(!alone.includes("store-catalog-gallery-strip"), "one photo has no strip to choose from");

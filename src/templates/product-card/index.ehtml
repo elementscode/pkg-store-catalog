@@ -1,5 +1,5 @@
 import "./style.css";
-import { ProductCard as Card } from "../../models";
+import { PhotoLink, ProductCard as Card } from "../../models";
 import { Price } from "../price";
 
 function loadingOf(eager: boolean): "eager" | "lazy" {
@@ -9,12 +9,13 @@ function loadingOf(eager: boolean): "eager" | "lazy" {
 /**
  * A product as a grid shows it: the photo, with the second photo while the
  * pointer is on the card, the title, the price and its colors. `href` is
- * the product's page. `eager` loads the photo at once, for a card at the
- * top of a page.
+ * the product's page and `photo` writes a photo's address: the app gives
+ * both. `eager` loads the photo at once, for a card at the top of a page.
  */
 <ProductCard (
   card: Card,
   href: string,
+  photo: PhotoLink,
   currency: string = "USD",
   eager: boolean = false,
 )>
@@ -24,7 +25,7 @@ function loadingOf(eager: boolean): "eager" | "lazy" {
         <img
           e:if={card.photos.length > 0}
           class="store-catalog-card-photo"
-          src={card.photos[0].url}
+          src={photo(card.photos[0].id, card.photos[0].version)}
           alt={card.photos[0].alt}
           width={card.photos[0].width}
           height={card.photos[0].height}
@@ -34,7 +35,7 @@ function loadingOf(eager: boolean): "eager" | "lazy" {
         <img
           e:if={card.photos.length > 1}
           class="store-catalog-card-photo is-second"
-          src={card.photos[1].url}
+          src={photo(card.photos[1].id, card.photos[1].version)}
           alt=""
           width={card.photos[1].width}
           height={card.photos[1].height}

@@ -2,7 +2,7 @@ import { Request, Response } from "@elements/app";
 import { productCards } from "../../cards";
 import { findCollectionByHandle } from "../../collections";
 import { authorize, storeCatalogOptions } from "../../configure";
-import { CardFilter, CardPage, Collection, StoreCatalogAction } from "../../models";
+import { CardFilter, CardLinks, CardPage, Collection, StoreCatalogAction } from "../../models";
 import { filterFromQuery } from "../../shop-filter";
 
 /* How many cards a collection page starts with, and each "Show more" adds. */
@@ -10,18 +10,22 @@ const PAGE_SIZE = 24;
 
 /**
  * What a collection's page shows. filter is the collection with what the
- * address chose, and page is the first page of its cards. shopPath is where
- * the app routes the store's pages.
+ * address chose, and page is the first page of its cards.
  */
 export interface CollectionData {
   title: string;
-  shopPath: string;
   currency: string;
   collection: Collection;
   filter: CardFilter;
   page: CardPage;
   pageSize: number;
 }
+
+/**
+ * The links the collection page takes from the app: the store's page of a
+ * product, by its handle, and a photo.
+ */
+export type CollectionLinks = CardLinks;
 
 /**
  * Loads a collection's page for `req.params.handle`. The query's `sort`,
@@ -40,7 +44,6 @@ export default function load(req: Request, res: Response): CollectionData {
 
   return {
     title: collection.title,
-    shopPath: options.shopPath,
     currency: options.currency,
     collection,
     filter,

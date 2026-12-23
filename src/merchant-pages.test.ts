@@ -9,7 +9,16 @@ import { ProductEditor } from "./pages/product-editor/template";
 import productsLoad from "./pages/products";
 import { Products } from "./pages/products/template";
 import { saveProduct, saveVariant, setSpecs } from "./products";
-import { NO_ID, allowAll, makePhoto, makePot, makeProduct, unique } from "./test-catalog";
+import {
+  MERCHANT_LINKS,
+  NO_ID,
+  allowAll,
+  makePhoto,
+  makePot,
+  makeProduct,
+  strayAddresses,
+  unique,
+} from "./test-catalog";
 
 const RESPONSE = {} as unknown as Response;
 
@@ -34,7 +43,7 @@ test("merchant pages", () => {
 
     const data = productsLoad(request({}, { q: title }), RESPONSE);
     const row = data.products.find((each) => each.id === pot.product.id);
-    const page = new Products({ data }).toHtml();
+    const page = new Products({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.title, "Products");
     equal(data.query, title);
@@ -44,23 +53,37 @@ test("merchant pages", () => {
     equal(data.page, 1);
     assert(page.includes(">Products</h1>"), "the page has its heading");
     assert(page.includes(title), "the product is not named");
-    assert(page.includes(`href='/products/${pot.product.id}'`), "the title links to the editor");
-    assert(page.includes("href='/products/new'"), "the page links to a new product");
+    assert(page.includes(`href='/t-admin/edit/${pot.product.id}'`), "the title links to the editor");
+    assert(page.includes("href='/t-admin/add'"), "the page links to a new product");
+    assert(page.includes("href='/t-admin/groups'"), "the page links to the collections");
     assert(page.includes("Active"), "the status is not shown");
     assert(page.includes("From $99"), "the price range is not shown");
   });
 
-  test("the products page links under the path the app set", () => {
-    configure({ path: "/admin/products" }, { authorize: () => true });
+  test("every link of the products page comes from links, or is a query on its own address", () => {
+    allowAll();
 
     const title = `Skillet ${unique()}`;
-    const product = makeProduct(title);
-    const data = productsLoad(request({}, { q: title }), RESPONSE);
-    const page = new Products({ data }).toHtml();
 
-    equal(data.path, "/admin/products");
-    assert(page.includes(`href='/admin/products/${product.id}'`), "the link ignores the path");
-    assert(page.includes("href='/admin/products/new'"), "the add link ignores the path");
+    for (let made = 0; made < 26; made++) {
+      makeProduct(title);
+    }
+
+    const product = makeProduct(title);
+    const photo = makePhoto(product.id, "The skillet");
+    const data = productsLoad(request({}, { q: title, status: "active" }), RESPONSE);
+    const page = new Products({ data, links: MERCHANT_LINKS }).toHtml();
+
+    assert(page.includes(`src='/t-img/${photo.id}/${photo.version}'`), "the photo's address is the app's");
+    assert(page.includes("status=active&amp;page=2'"), "the next page is a query string");
+    assert(page.includes("href='?q="), "a page link has no path");
+    equal(strayAddresses(page), []);
+
+    const none = productsLoad(request({}, { q: `nothing-${unique()}-${unique()}` }), RESPONSE);
+    const empty = new Products({ data: none, links: MERCHANT_LINKS }).toHtml();
+
+    assert(empty.includes("href='?'"), "the filters are cleared with an empty query");
+    equal(strayAddresses(empty), []);
   });
 
   test("the products page filters by the status in the query string", () => {
@@ -92,7 +115,7 @@ test("merchant pages", () => {
     makePhoto(product.id, "The ladle on a hook", 640);
 
     const data = productsLoad(request({}, { q: title }), RESPONSE);
-    const page = new Products({ data }).toHtml();
+    const page = new Products({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.products[0].photo?.width, 640);
     assert(page.includes("width='640'"), "the photo has no width");
@@ -101,7 +124,7 @@ test("merchant pages", () => {
     assert(page.includes("The ladle on a hook"), "the photo has no alt text");
 
     const none = productsLoad(request({}, { q: `nothing-${unique()}-${unique()}` }), RESPONSE);
-    const empty = new Products({ data: none }).toHtml();
+    const empty = new Products({ data: none, links: MERCHANT_LINKS }).toHtml();
 
     equal(none.products.length, 0);
     equal(none.total, 0);
@@ -133,7 +156,7 @@ test("merchant pages", () => {
     equal(past.products.map((each) => each.id), second.products.map((each) => each.id));
     equal(odd.page, 1);
 
-    const html = new Products({ data: first }).toHtml();
+    const html = new Products({ data: first, links: MERCHANT_LINKS }).toHtml();
 
     assert(html.includes(`page=2`), "the next page is linked");
     assert(html.includes(`q=${title.replace(" ", "+")}`), "the link keeps the search");
@@ -143,7 +166,7 @@ test("merchant pages", () => {
     allowAll();
 
     const data = productEditorLoad(request({ id: "new" }), RESPONSE);
-    const page = new ProductEditor({ data }).toHtml();
+    const page = new ProductEditor({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.detail, null);
     equal(data.title, "Add a product");
@@ -158,7 +181,7 @@ test("merchant pages", () => {
   });
 
   test("the editor shows a product's options, variants, specs and photos", () => {
-    configure({ path: "/admin/products", shopPath: "/shop" }, { authorize: () => true });
+    allowAll();
 
     const title = `Dutch Oven ${unique()}`;
     const pot = makePot(title);
@@ -166,16 +189,19 @@ test("merchant pages", () => {
 
     saveVariant({ id: pot.variants[0].id, sku, priceCents: 12350, compareAtCents: 15000 });
     setSpecs(pot.product.id, [{ name: "Material", value: "Enameled cast iron" }]);
-    makePhoto(pot.product.id, "The oven on a stove", 720);
+
+    const photo = makePhoto(pot.product.id, "The oven on a stove", 720);
 
     const data = productEditorLoad(request({ id: pot.product.id }), RESPONSE);
-    const page = new ProductEditor({ data }).toHtml();
+    const page = new ProductEditor({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.title, title);
     equal(data.detail?.variants.length, 4);
     assert(page.includes(`>${title}</h1>`), "the heading is not the product's title");
-    assert(page.includes("href='/admin/products'"), "the page does not link back to the list");
-    assert(page.includes(`href='/shop/products/${pot.product.handle}'`), "no link to the store");
+    assert(page.includes("href='/t-admin/list'"), "the page does not link back to the list");
+    assert(page.includes(`href='/t-shop/p/${pot.product.handle}'`), "no link to the store");
+    assert(page.includes(`src='/t-img/${photo.id}/${photo.version}'`), "the photo's address is the app's");
+    equal(strayAddresses(page), []);
     assert(page.includes(`value='${sku}'`), "the SKU is not in an input");
     assert(page.includes("value='123.50'"), "the price is not in dollars");
     assert(page.includes("value='150.00'"), "the compare-at price is not in dollars");
@@ -199,7 +225,7 @@ test("merchant pages", () => {
     });
 
     const data = productEditorLoad(request({ id: draft.id }), RESPONSE);
-    const page = new ProductEditor({ data }).toHtml();
+    const page = new ProductEditor({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.detail?.variants.length, 1);
     assert(page.includes("Default"), "the variant has no name");
@@ -217,7 +243,7 @@ test("merchant pages", () => {
   });
 
   test("the collections page lists a collection and the products it can hold", () => {
-    configure({ path: "/admin/products" }, { authorize: () => true });
+    allowAll();
 
     const first = makeProduct(`Whisk ${unique()}`);
     const second = makeProduct(`Spatula ${unique()}`);
@@ -229,17 +255,19 @@ test("merchant pages", () => {
     // The newest collection is on the last page, and a page past the last
     // one is the last page.
     const data = collectionsLoad(request({}, { page: "100000" }), RESPONSE);
-    const page = new Collections({ data }).toHtml();
+    const page = new Collections({ data, links: MERCHANT_LINKS }).toHtml();
     const listed = data.state.collections.find((each) => each.id === collection.id);
 
     equal(data.title, "Collections");
-    equal(data.path, "/admin/products");
     equal(listed?.productCount, 2);
     equal(data.state.members[collection.id].join(","), `${second.id},${first.id}`);
     assert(data.products.some((each) => each.id === first.id), "a product is not offered");
     assert(page.includes(">Collections</h1>"), "the page has its heading");
     assert(page.includes(handle), "the collection's handle is not shown");
-    assert(page.includes("href='/admin/products'"), "the page does not link to the products");
+    assert(page.includes("href='/t-admin/list'"), "the page does not link to the products");
+    assert(page.includes(`href='/t-shop/c/${handle}'`), "the collection links to its page in the store");
+    assert(page.includes(`>/t-shop/c/${handle}<`) || page.includes(`/t-shop/c/${handle}\n`), "the address is shown");
+    equal(strayAddresses(page), []);
     assert(page.includes("Save collection"), "the form is not on the page");
     assert(page.includes(first.title), "a product cannot be added");
     assert(count(page, "Add a collection") > 0, "the form does not say what it does");
@@ -253,7 +281,7 @@ test("merchant pages", () => {
     saveProduct({ title, handle: `colander-${unique()}`, priceCents: 3200 });
 
     const data = collectionsLoad(request({}), RESPONSE);
-    const page = new Collections({ data }).toHtml();
+    const page = new Collections({ data, links: MERCHANT_LINKS }).toHtml();
     const offered = data.products.find((each) => each.title === title);
 
     equal(offered?.status, ProductStatus.Draft);

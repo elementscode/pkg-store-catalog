@@ -106,7 +106,7 @@ test("photos", () => {
     equal(first.alt, "Front");
     equal(first.position, 0);
     equal(first.contentType, PhotoType.Jpeg);
-    equal(first.url, `/photos/${first.id}?v=${first.hash.slice(0, 12)}`);
+    equal(first.version, first.hash.slice(0, 12));
     equal(second.position, 1);
     equal(second.alt, "");
     equal(stated.width, 80);

@@ -16,6 +16,43 @@ export function allowAll(): void {
   configure({}, { authorize: () => true });
 }
 
+/**
+ * The links an app gives the store's pages and templates, with addresses
+ * no package file holds, so a test can tell a link the app gave from one
+ * a template wrote itself.
+ */
+export const SHOP_LINKS = {
+  product: (handle: string) => `/t-shop/p/${handle}`,
+  collection: (handle: string) => `/t-shop/c/${handle}`,
+  photo: (id: string, version: string) => `/t-img/${id}/${version}`,
+};
+
+/** The links an app gives the merchant's pages. */
+export const MERCHANT_LINKS = {
+  products: "/t-admin/list",
+  collections: "/t-admin/groups",
+  newProduct: "/t-admin/add",
+  product: (id: string) => `/t-admin/edit/${id}`,
+  storeProduct: SHOP_LINKS.product,
+  storeCollection: SHOP_LINKS.collection,
+  photo: SHOP_LINKS.photo,
+};
+
+/**
+ * Every address a page's html links to, posts to or loads a picture from,
+ * except a query string on the page's own address.
+ */
+export function addresses(page: string): string[] {
+  return [...page.matchAll(/\s(?:href|src|action|formaction)='([^']*)'/g)]
+    .map((found) => found[1])
+    .filter((address) => !address.startsWith("?"));
+}
+
+/** The addresses of a page that no link of the test's begins. */
+export function strayAddresses(page: string): string[] {
+  return addresses(page).filter((address) => !/^\/t-(shop|admin|img)\//.test(address));
+}
+
 /** A few letters no other call returns, for a handle or SKU that must be unique. */
 export function unique(): string {
   return crypto.randomUUID().slice(0, 8);

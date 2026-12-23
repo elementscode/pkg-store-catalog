@@ -24,7 +24,7 @@ function holds(req: Request, etag: string): boolean {
 
 /**
  * Serves a photo's bytes as they were uploaded. The package's router holds
- * it at `/:id`, and an app mounts the router at `${photoPath}/*`. It answers 304 with no bytes to a browser that sends
+ * it at `/:id`, and an app mounts the router at the path it wants. It answers 304 with no bytes to a browser that sends
  * the photo's ETag, and reads the bytes from the database only when it
  * sends them.
  *

@@ -1,5 +1,5 @@
 import "./style.css";
-import type { CollectionProduct, CollectionsData } from "./index";
+import type { CollectionProduct, CollectionsData, CollectionsLinks } from "./index";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,7 +17,7 @@ import { PageHeader } from "@elements/ui/page-header";
 import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
-import { Collection, ProductStatus, collectionUrl, statusName } from "../../models";
+import { Collection, ProductStatus, statusName } from "../../models";
 import type { CollectionsState } from "../../collections";
 import { deleteCollection, editCollection } from "../../rpc";
 import { moveRowKeepingFocus, removeRowKeepingFocus } from "../../row-focus";
@@ -323,10 +323,12 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
  * The collections: each with its handle and its number of products, a
  * button that deletes one after asking, and a form that adds a collection
  * or changes one and the order of its products. data is what load()
- * returns.
+ * returns, and links is where the app routes the products page and the
+ * store's page of a collection.
  */
 <Collections (
   data: CollectionsData,
+  links: CollectionsLinks,
   private shown: Shown = {
     collections: data.state.collections,
     members: data.state.members,
@@ -341,7 +343,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
       label="Catalog"
       title={data.title}
       description="Groups of products, each with a page of its own in the store."
-      backHref={data.path}
+      backHref={links.products}
       backText="Products"
     >
       <Button slot="actions" variant="primary" onclick={() => onNew(form)}>
@@ -355,7 +357,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
         page={shown.page}
         pageSize={data.state.pageSize}
         total={shown.total}
-        href={(page: number) => `${data.collectionsPath}?page=${page}`}
+        href={(page: number) => `?page=${page}`}
         emptyTitle="No collections yet"
         emptyDescription="Add one with the form, then pick its products."
       >
@@ -376,9 +378,9 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
                   <span class="store-catalog-collections-title">{collection.title}</span>
                   <a
                     class="store-catalog-collections-handle"
-                    href={collectionUrl(data.shopPath, collection.handle)}
+                    href={links.storeCollection(collection.handle)}
                   >
-                    {collectionUrl(data.shopPath, collection.handle)}
+                    {links.storeCollection(collection.handle)}
                   </a>
                 </TableCell>
                 <TableCell align="end">{collection.productCount}</TableCell>

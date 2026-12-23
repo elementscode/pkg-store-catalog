@@ -3,6 +3,7 @@ import { relatedCards } from "../../cards";
 import { firstCollectionOf } from "../../collections";
 import { authorize, availabilityOf, storeCatalogOptions } from "../../configure";
 import {
+  CardLinks,
   Collection,
   Photo,
   Product,
@@ -25,7 +26,6 @@ import { findProductByHandle, productDetail } from "../../products";
  */
 export interface ProductData {
   title: string;
-  shopPath: string;
   currency: string;
   lowStockAt: number;
   product: Product;
@@ -37,6 +37,14 @@ export interface ProductData {
   availability: Record<string, number | null>;
   collection: Collection | null;
   related: ProductCard[];
+}
+
+/**
+ * The links the product page takes from the app: the store's page of a
+ * product and of a collection, each by its handle, and a photo.
+ */
+export interface ProductLinks extends CardLinks {
+  collection: (handle: string) => string;
 }
 
 /**
@@ -61,7 +69,6 @@ export default function load(req: Request, res: Response): ProductData {
 
   return {
     title: product.title,
-    shopPath: options.shopPath,
     currency: options.currency,
     lowStockAt: options.lowStockAt,
     product,

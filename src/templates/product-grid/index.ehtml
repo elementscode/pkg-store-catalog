@@ -1,6 +1,6 @@
 import "./style.css";
 import { untracked } from "@elements/ui/behaviors";
-import { ProductCard as Card, productUrl } from "../../models";
+import { CardLinks, ProductCard as Card } from "../../models";
 import { ProductCard } from "../product-card";
 
 /* The cards of the first row load their photos at once. The rest load as
@@ -18,15 +18,15 @@ export function eagerIds(cards: Card[]): string[] {
 }
 
 /**
- * A grid of product cards. `shopPath` is where the app routes the store's
- * pages, and each card links to its product under it. `columns` is how many
+ * A grid of product cards. `links` is given by the app: each card links to
+ * `links.product` of its handle and shows `links.photo` of its photos. `columns` is how many
  * cards a wide screen has across: 4, or 3 beside a filter panel. A card is
  * known by its `id`, so a card that stays when `cards` changes keeps its
  * elements and its photos.
  */
 <ProductGrid (
   cards: Card[],
-  shopPath: string = "",
+  links: CardLinks,
   currency: string = "USD",
   columns: 3 | 4 = 4,
   private eager: string[] = untracked(() => eagerIds(cards)),
@@ -35,7 +35,8 @@ export function eagerIds(cards: Card[]): string[] {
     <li e:for={card of cards} e:key={(card: Card) => card.id}>
       <ProductCard
         {card}
-        href={productUrl(shopPath, card.handle)}
+        href={links.product(card.handle)}
+        photo={links.photo}
         {currency}
         eager={eager.includes(card.id)}
       />

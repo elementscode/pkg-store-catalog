@@ -8,6 +8,7 @@ import { NativeSelect } from "@elements/ui/native-select";
 import {
   CardFacets,
   CardFilter,
+  CardLinks,
   CardPage,
   CardSort,
   FacetOption,
@@ -217,11 +218,12 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
  * without loading the page again, and writes the choice to the address.
  * `filter` is the page's own filter, its collection or search, with what
  * the address already chose, and `page` is the first page of its cards.
+ * `links` is given by the app: where a card's product is, and a photo.
  */
 <CardBrowser (
   filter: CardFilter,
   page: CardPage,
-  shopPath: string = "",
+  links: CardLinks,
   currency: string = "USD",
   pageSize: number = 24,
   private facets: CardFacets = page.facets,
@@ -328,7 +330,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
     </form>
 
     <div class="store-catalog-browser-results">
-      <ProductGrid e:if={view.cards.length > 0} cards={view.cards} {shopPath} {currency} columns={3} />
+      <ProductGrid e:if={view.cards.length > 0} cards={view.cards} {links} {currency} columns={3} />
       <Empty
         e:else
         title="No products match"

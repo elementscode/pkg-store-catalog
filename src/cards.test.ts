@@ -68,7 +68,8 @@ test("cards", () => {
     const pot = cards[0];
 
     equal(pot.photos.map((photo) => photo.alt), ["Third", "First"]);
-    equal(pot.photos[0].url, third.url);
+    equal(pot.photos[0].id, third.id);
+    equal(pot.photos[0].version, third.version);
     equal(pot.photos[0].width, 800);
     equal(pot.photos[0].height, 1000);
     equal(pot.swatches, [
@@ -303,7 +304,8 @@ test("cards", () => {
       photoHeight: null,
       photoAlt: null,
       active: true,
-      photoUrl: null,
+      photoId: null,
+      photoVersion: null,
     });
   });
 
@@ -345,8 +347,9 @@ test("cards", () => {
     equal(own.photoAlt, "Own");
     equal(own.photoWidth, 800);
     equal(own.photoHeight, 1000);
-    assert(own.photoUrl?.startsWith("/photos/"), "the photo has an address");
-    equal(variantsById([variants[3].id])[0].photoUrl, plain.url);
+    equal(own.photoVersion?.length, 12, "the photo has a version");
+    equal(variantsById([variants[3].id])[0].photoId, plain.id);
+    equal(variantsById([variants[3].id])[0].photoVersion, plain.version);
   });
 
   test("allVariants has every variant of every product, in any status", () => {

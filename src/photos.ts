@@ -1,11 +1,10 @@
 import { NotFoundError, Sql, ValidationError, db, sql } from "@elements/app";
-import { storeCatalogOptions } from "./configure";
 import { imageSize, sniffPhotoType } from "./image-size";
-import { PHOTO_TYPES, Photo, PhotoBytes, PhotoInput, PhotoType, photoUrl } from "./models";
+import { PHOTO_TYPES, Photo, PhotoBytes, PhotoInput, PhotoType, versionOf } from "./models";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type PhotoRow = Omit<Photo, "url">;
+type PhotoRow = Omit<Photo, "version">;
 
 /* The columns of a photo. The size and hash come from its bytes' row, and
    the bytes themselves are not read. */
@@ -26,7 +25,7 @@ function photoColumns(): Sql {
 }
 
 function photoOf(row: PhotoRow): Photo {
-  return { ...row, url: photoUrl(storeCatalogOptions().photoPath, row.id, row.hash) };
+  return { ...row, version: versionOf(row.hash) };
 }
 
 /**

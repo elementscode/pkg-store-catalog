@@ -1,13 +1,16 @@
 import "./style.css";
-import type { CollectionData } from "./index";
+import type { CollectionData, CollectionLinks } from "./index";
 import { CardBrowser } from "../../templates/card-browser";
 
 /**
  * A collection's page: its title and description over its products, with a
  * panel that filters them and a select that orders them. data is what
- * load() returns.
+ * load() returns, and links is where the app routes a product and a photo.
  */
-<Collection (data: CollectionData)>
+<Collection (
+  data: CollectionData,
+  links: CollectionLinks,
+)>
   <div class="store-catalog-collection">
     <header class="store-catalog-collection-head">
       <p class="eyebrow">Collection</p>
@@ -20,7 +23,7 @@ import { CardBrowser } from "../../templates/card-browser";
     <CardBrowser
       filter={data.filter}
       page={data.page}
-      shopPath={data.shopPath}
+      {links}
       currency={data.currency}
       pageSize={data.pageSize}
     />
