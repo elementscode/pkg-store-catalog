@@ -11,8 +11,8 @@ It imports only `@elements/app` and `@elements/ui`. It reads stock through the
 
 ## Integration
 
-Each example below is copied from the store reference app, which builds with
-this package. Names that start with `#app/` are that app's own files.
+Each example below is copied from the store scaffold, which builds with
+this package. Names that start with `#app/` are that scaffold's own files.
 
 ### Install
 
@@ -23,7 +23,7 @@ elements install @elements/store-catalog
 The build applies the package's migration, which creates the `storeCatalog`
 schema.
 
-### Config
+### Config Keys
 
 ```jsoc config.jsoc
 storeCatalog: {
@@ -56,7 +56,7 @@ storeCatalog.configure(config.storeCatalog, {
 });
 ```
 
-The `authorize` hook returns `true` to allow an action. The store app keeps
+The `authorize` hook returns `true` to allow an action. The store scaffold keeps
 one row of roles for each action, so a new action is a type error until it
 has a row:
 
@@ -187,18 +187,18 @@ The menu is the `AREAS` list of the app's
 ```
 
 The product editor has no entry: the products page links to it. The store's
-pages have no sidebar entry either. The header of the store app's public
+pages have no sidebar entry either. The header of the store scaffold's public
 layout links to each collection (`/collections/cast-iron`) and to `/search`
 with the `search` icon.
 
-### Connections
+### Hooks
 
 **`@elements/store-inventory`, through the `availability` hook.** The call
 above passes `storeInventory.available`, so a product page shows a sold out
 variant as sold out. With no hook every variant is in stock.
 
 **`@elements/store-cart`, through the add button's event.** The product
-page's add button dispatches `store-catalog:add`. The store app's product
+page's add button dispatches `store-catalog:add`. The store scaffold's product
 wrapper hears the event and sends its detail on to the cart, whose drawer
 adds the line:
 
