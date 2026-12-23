@@ -61,11 +61,17 @@ function startView(filter: CardFilter, page: CardPage): BrowserView {
   };
 }
 
+/* What a price field holds, as text. The view starts with text, and a
+   number field writes a number to the view once a price is typed in it. */
+function typedIn(value: string | number): string {
+  return String(value).trim();
+}
+
 /* A typed amount as cents, or undefined for an empty or unreadable one. */
-function centsOf(text: string): number | undefined {
+function centsOf(text: string | number): number | undefined {
   const amount = Number(text);
 
-  if (text.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+  if (typedIn(text) === "" || !Number.isFinite(amount) || amount < 0) {
     return undefined;
   }
 
@@ -144,7 +150,7 @@ function shownValues(option: FacetOption, view: BrowserView, expanded: Record<st
 
 function chosenCount(view: BrowserView): number {
   const ticked = Object.values(view.optionValues).reduce((sum, values) => sum + values.length, 0);
-  const prices = [view.min, view.max].filter((text) => text.trim() !== "").length;
+  const prices = [view.min, view.max].filter((text) => typedIn(text) !== "").length;
 
   return ticked + prices;
 }
