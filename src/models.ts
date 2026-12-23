@@ -362,8 +362,27 @@ export enum ValueStock {
   SoldOut = "soldOut",
 }
 
-/** What the add button of a product page calls. */
-export type AddHandler = (variantId: string, quantity: number) => void | Promise<void>;
+/** The name of the event a product page's add button dispatches. */
+export const ADD_EVENT = "store-catalog:add";
+
+/**
+ * The `detail` of the `store-catalog:add` event. A listener that adds the
+ * variant to a cart passes its promise to `waitUntil`, and the button reads
+ * "Adding" until every promise passed has settled.
+ */
+export interface AddDetail {
+  variantId: string;
+  quantity: number;
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+/* Lets every element of a template take the handler
+   `onstore-catalog:add={(event) => ...}`. */
+declare global {
+  interface ElementsDomEventAttrs {
+    "onstore-catalog:add"?: (event: CustomEvent<AddDetail>) => void;
+  }
+}
 
 /**
  * An amount of whole cents as a price: "$148", or "$148.50" when it has

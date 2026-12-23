@@ -2,9 +2,10 @@ import "./style.css";
 import type { ProductData } from "./index";
 import { Button } from "@elements/ui/button";
 import { NumberInput } from "@elements/ui/number-input";
-import { AddHandler, ValueStock, Variant, collectionUrl } from "../../models";
+import { ValueStock, Variant, collectionUrl } from "../../models";
 import {
   availableOf,
+  dispatchAdd,
   firstSelection,
   photosFor,
   stockMessage,
@@ -32,12 +33,6 @@ interface Pick {
 
 function startPick(data: ProductData): Pick {
   return { selected: firstSelection(data), quantity: 1, adding: false, note: "", failed: false };
-}
-
-/* With no onadd passed, the add is announced as an event an app can hear
-   anywhere on the page. */
-function announceAdd(variantId: string, quantity: number): void {
-  document.dispatchEvent(new CustomEvent("store:add", { detail: { variantId, quantity }, bubbles: true }));
 }
 
 function picked(data: ProductData, pick: Pick): Variant | undefined {
@@ -83,14 +78,20 @@ function addedNote(data: ProductData, variant: Variant, quantity: number): strin
   return `Added ${quantity} of ${name} to your bag.`;
 }
 
-/* Calls the app's onadd with the picked variant and waits for it. The
-   button reads "Adding" until it answers, and a refusal is written under
-   the button. */
-async function onAdd(data: ProductData, pick: Pick, onadd: AddHandler): Promise<void> {
+function refusalText(reason: unknown): string {
+  const message = reason instanceof Error ? reason.message : "";
+
+  return message === "" ? "This could not be added to your bag. Try again." : message;
+}
+
+/* Dispatches the add event from the button with the picked variant, and
+   waits for the promises its listeners pass to waitUntil. The button reads
+   "Adding" until they settle, and a refusal is written under the button. */
+async function onAdd(data: ProductData, pick: Pick, button: EventTarget | null): Promise<void> {
   const variant = picked(data, pick);
   const quantity = Math.min(Math.max(1, Math.floor(pick.quantity ?? 1)), mostOf(data, pick));
 
-  if (!variant || pick.adding || soldOut(data, pick)) {
+  if (!variant || !button || pick.adding || soldOut(data, pick)) {
     return;
   }
 
@@ -99,10 +100,11 @@ async function onAdd(data: ProductData, pick: Pick, onadd: AddHandler): Promise<
   pick.failed = false;
 
   try {
-    await onadd(variant.id, quantity);
-    pick.note = addedNote(data, variant, quantity);
+    const heard = await dispatchAdd(button, variant.id, quantity);
+
+    pick.note = heard > 0 ? addedNote(data, variant, quantity) : "";
   } catch (e) {
-    pick.note = (e as Error).message;
+    pick.note = refusalText(e);
     pick.failed = true;
   }
 
@@ -116,14 +118,13 @@ function paragraphs(description: string): string[] {
 /**
  * A product's page: its photos, and beside them its title, price, options,
  * stock, a quantity and the add button, then its description and specs,
- * and under those other products of its collection. `onadd` is called with
- * the picked variant's id and the quantity when the shopper presses the
- * button, and may return a promise: an app wires it to its cart. data is
- * what load() returns.
+ * and under those other products of its collection. The add button
+ * dispatches the bubbling event `store-catalog:add` with the picked
+ * variant's id, the quantity and `waitUntil` in its detail: an app listens
+ * for it and adds the variant to its cart. data is what load() returns.
  */
 <Product (
   data: ProductData,
-  onadd: AddHandler = announceAdd,
   private pick: Pick = startPick(data),
 )>
   <div class="store-catalog-product">
@@ -178,7 +179,7 @@ function paragraphs(description: string): string[] {
               block
               disabled={soldOut(data, pick)}
               aria-busy={pick.adding ? "true" : "false"}
-              onclick={() => onAdd(data, pick, onadd)}
+              onclick={(event: Event) => onAdd(data, pick, event.currentTarget)}
             >
               {addText(data, pick)}
             </Button>

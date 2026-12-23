@@ -1,4 +1,39 @@
-import { CardPhoto, Photo, ProductOption, ValueStock, Variant } from "./models";
+import { ADD_EVENT, AddDetail, CardPhoto, Photo, ProductOption, ValueStock, Variant } from "./models";
+
+/**
+ * Dispatches the bubbling `store-catalog:add` event on `target` and waits
+ * until every promise a listener passed to `detail.waitUntil` has settled.
+ * It returns how many promises were passed, so a caller knows whether
+ * anything heard the event. When one of them rejects, it throws that
+ * promise's reason after all have settled. With none passed it returns at
+ * once.
+ */
+export async function dispatchAdd(
+  target: EventTarget,
+  variantId: string,
+  quantity: number,
+): Promise<number> {
+  const waiting: Promise<unknown>[] = [];
+
+  const detail: AddDetail = {
+    variantId,
+    quantity,
+    waitUntil: (promise) => {
+      waiting.push(promise);
+    },
+  };
+
+  target.dispatchEvent(new CustomEvent(ADD_EVENT, { detail, bubbles: true }));
+
+  const settled = await Promise.allSettled(waiting);
+  const refused = settled.find((each) => each.status === "rejected");
+
+  if (refused) {
+    throw (refused as PromiseRejectedResult).reason;
+  }
+
+  return settled.length;
+}
 
 /** The parts of a product a shopper picks a variant from. */
 export interface Pickable {

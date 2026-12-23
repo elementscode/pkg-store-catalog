@@ -9,7 +9,7 @@ import productEditorLoad from "./pages/product-editor";
 import productsLoad from "./pages/products";
 import searchLoad from "./pages/search";
 import { listProducts } from "./products";
-import servePhoto from "./routes/photo";
+import servePhoto from "./photo-route";
 import {
   deletePhoto,
   editCollection,

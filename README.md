@@ -6,8 +6,8 @@ product and search pages, the merchant's pages that edit them, and a route
 that serves the photos.
 
 It imports only `@elements/app` and `@elements/ui`. It reads stock through the
-`availability` hook and hands a pressed add button to the `onadd` attribute of
-its product page, so an app connects it to an inventory and a cart package.
+`availability` hook and announces a pressed add button with the event
+`store-catalog:add`, so an app connects it to an inventory and a cart package.
 
 ## Tables
 
@@ -155,12 +155,13 @@ functions `formatMoney`, `priceRange`, `slugify`, `photoUrl`, `productUrl`,
 ## Photo Route
 
 ```ts
-import photo from "@elements/store-catalog/routes/photo";
+import { router as catalogRouter } from "@elements/store-catalog/router";
 
-app.route("/photos/:id", photo);
+app.route("/photos/*", catalogRouter);
 ```
 
-The route sends the stored bytes with `Content-Type`, `Content-Length`,
+The router has one route, `GET /:id`. Mount it at `${photoPath}/*`. The
+route sends the stored bytes with `Content-Type`, `Content-Length`,
 `Cache-Control: public, max-age=31536000, immutable` and an `ETag` made from
 the hash. It answers `304` to a matching `If-None-Match` without reading the
 bytes. An SVG is sent with a `Content-Security-Policy` that stops a script in
@@ -198,15 +199,20 @@ export default function route(req: Request, res: Response) {
 // app/pages/shop/product/template.ehtml
 import type { ProductData } from "@elements/store-catalog/pages/product";
 import { Product } from "@elements/store-catalog/pages/product/template";
-import { addToCart } from "@elements/store-cart/models";
+import type { AddDetail } from "@elements/store-catalog/models";
+import { addToCart } from "#app/shared/cart";
+
+function onAdd(event: CustomEvent<AddDetail>): void {
+  event.detail.waitUntil(addToCart(event.detail.variantId, event.detail.quantity));
+}
 
 <html lang="en" (data: ProductData)>
   <head>
     <title>{data.title}</title>
   </head>
   <body>
-    <main class="page-shell is-wide">
-      <Product {data} onadd={(variantId, quantity) => addToCart(variantId, quantity)} />
+    <main class="page-shell is-wide" onstore-catalog:add={onAdd}>
+      <Product {data} />
     </main>
   </body>
 </html>
@@ -214,12 +220,28 @@ import { addToCart } from "@elements/store-cart/models";
 
 ### The Add Button
 
-`<Product>` takes `onadd: (variantId: string, quantity: number) => void |
-Promise<void>`. The template awaits the call. Until the call returns, the
-button reads "Adding" and keeps its size. A throw from `onadd` is written
-under the button. With no `onadd` passed, the template dispatches a
-`CustomEvent` named `store:add` on `document`, with `{ variantId, quantity }`
-in `detail`.
+The add button of `<Product>` dispatches a `CustomEvent` named
+`store-catalog:add` from the button. The event bubbles, so an app listens on
+any element around the template, or on `document`. The name is also the
+constant `ADD_EVENT` of `@elements/store-catalog/models`. The event's
+`detail` is an `AddDetail`:
+
+```ts
+interface AddDetail {
+  variantId: string;
+  quantity: number;
+  waitUntil(promise: Promise<unknown>): void;
+}
+```
+
+A listener that adds the variant to a cart passes its promise to
+`waitUntil`, in the same turn as the event. The button reads "Adding" and
+keeps its size until every promise passed has settled. When all of them
+succeed, the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to your bag."
+under the button. When one rejects, the page writes that error's message
+there, or "This could not be added to your bag. Try again." for an error with
+no message. When no listener calls `waitUntil`, the button returns to "Add to
+bag" at once and the page writes nothing.
 
 ## Templates
 

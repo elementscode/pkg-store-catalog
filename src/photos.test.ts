@@ -12,7 +12,7 @@ import {
   setPhotoOptionValue,
 } from "./photos";
 import { listOptions } from "./products";
-import servePhoto from "./routes/photo";
+import servePhoto from "./photo-route";
 import { NO_ID, allowAll, gif, jpeg, makePhoto, makePot, makeProduct, png, svg, webp } from "./test-catalog";
 
 /* What the photo route set on its response. */

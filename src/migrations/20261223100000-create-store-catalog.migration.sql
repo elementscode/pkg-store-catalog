@@ -89,9 +89,14 @@ create index if not exists productsPublishedAt on storeCatalog.products (publish
 
 create index if not exists productsSearch on storeCatalog.products using gin (search);
 
+create or replace trigger productsTouchUpdatedAt
+  before update on storeCatalog.products
+  for each row execute function storeCatalog.touchUpdatedAt();
+
 create table if not exists storeCatalog.options (
   id uuid primary key default uuidGenerateV7(),
   createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
   productId uuid not null references storeCatalog.products (id) on delete cascade,
   name text not null,
 
@@ -110,9 +115,14 @@ create table if not exists storeCatalog.options (
 
 create index if not exists optionsProductId on storeCatalog.options (productId);
 
+create or replace trigger optionsTouchUpdatedAt
+  before update on storeCatalog.options
+  for each row execute function storeCatalog.touchUpdatedAt();
+
 create table if not exists storeCatalog.optionValues (
   id uuid primary key default uuidGenerateV7(),
   createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
   optionId uuid not null references storeCatalog.options (id) on delete cascade,
   value text not null,
 
@@ -128,6 +138,10 @@ create table if not exists storeCatalog.optionValues (
 );
 
 create index if not exists optionValuesOptionId on storeCatalog.optionValues (optionId);
+
+create or replace trigger optionValuesTouchUpdatedAt
+  before update on storeCatalog.optionValues
+  for each row execute function storeCatalog.touchUpdatedAt();
 
 create table if not exists storeCatalog.variants (
   id uuid primary key default uuidGenerateV7(),
@@ -165,11 +179,17 @@ create or replace trigger variantsTouchUpdatedAt
 create table if not exists storeCatalog.variantOptionValues (
   variantId uuid not null references storeCatalog.variants (id) on delete cascade,
   optionValueId uuid not null references storeCatalog.optionValues (id) on delete cascade,
+  createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
 
   constraint variantOptionValuesPair primary key (variantId, optionValueId)
 );
 
 create index if not exists variantOptionValuesOptionValueId on storeCatalog.variantOptionValues (optionValueId);
+
+create or replace trigger variantOptionValuesTouchUpdatedAt
+  before update on storeCatalog.variantOptionValues
+  for each row execute function storeCatalog.touchUpdatedAt();
 
 create or replace function storeCatalog.checkVariantOptionValue()
 returns trigger
@@ -226,6 +246,7 @@ create or replace trigger variantOptionValuesCheck
 create table if not exists storeCatalog.specs (
   id uuid primary key default uuidGenerateV7(),
   createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
   productId uuid not null references storeCatalog.products (id) on delete cascade,
   name text not null,
   value text not null,
@@ -238,6 +259,10 @@ create table if not exists storeCatalog.specs (
 );
 
 create index if not exists specsProductId on storeCatalog.specs (productId);
+
+create or replace trigger specsTouchUpdatedAt
+  before update on storeCatalog.specs
+  for each row execute function storeCatalog.touchUpdatedAt();
 
 create table if not exists storeCatalog.collections (
   id uuid primary key default uuidGenerateV7(),
@@ -266,6 +291,8 @@ create table if not exists storeCatalog.collectionProducts (
   collectionId uuid not null references storeCatalog.collections (id) on delete cascade,
   productId uuid not null references storeCatalog.products (id) on delete cascade,
   position integer not null default 0,
+  createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
 
   constraint collectionProductsPair primary key (collectionId, productId),
   constraint collectionProductsPosition check (position >= 0)
@@ -273,12 +300,17 @@ create table if not exists storeCatalog.collectionProducts (
 
 create index if not exists collectionProductsProductId on storeCatalog.collectionProducts (productId);
 
+create or replace trigger collectionProductsTouchUpdatedAt
+  before update on storeCatalog.collectionProducts
+  for each row execute function storeCatalog.touchUpdatedAt();
+
 -- A picture of a product. It may belong to one variant, or to one option
 -- value such as a color, so choosing the color shows its photos. The bytes
 -- are in storeCatalog.photoData, so a query that lists photos reads none.
 create table if not exists storeCatalog.photos (
   id uuid primary key default uuidGenerateV7(),
   createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
   productId uuid not null references storeCatalog.products (id) on delete cascade,
   variantId uuid references storeCatalog.variants (id) on delete set null,
   optionValueId uuid references storeCatalog.optionValues (id) on delete set null,
@@ -304,6 +336,10 @@ create index if not exists photosProductId on storeCatalog.photos (productId, po
 create index if not exists photosVariantId on storeCatalog.photos (variantId);
 
 create index if not exists photosOptionValueId on storeCatalog.photos (optionValueId);
+
+create or replace trigger photosTouchUpdatedAt
+  before update on storeCatalog.photos
+  for each row execute function storeCatalog.touchUpdatedAt();
 
 -- Holds a photo's variant and option value to the photo's own product.
 create or replace function storeCatalog.checkPhotoOwner()
@@ -348,9 +384,15 @@ create table if not exists storeCatalog.photoData (
   data bytea not null,
   byteSize integer generated always as (octet_length(data)) stored,
   hash text generated always as (encode(sha256(data), 'hex')) stored,
+  createdAt timestamptz not null default now(),
+  updatedAt timestamptz not null default now(),
 
   constraint photoDataNotEmpty check (octet_length(data) > 0)
 );
+
+create or replace trigger photoDataTouchUpdatedAt
+  before update on storeCatalog.photoData
+  for each row execute function storeCatalog.touchUpdatedAt();
 
 -- The text a search matches for one product. The title weighs most, then
 -- the vendor, type and SKUs, then the specs, then the description. A SKU is
@@ -382,17 +424,12 @@ as $$
     || setweight(to_tsvector('english', description), 'D');
 $$;
 
--- Runs before every write of a product: stamps updatedAt and works out what
--- a search matches.
+-- Runs before every write of a product: works out what a search matches.
 create or replace function storeCatalog.prepareProduct()
 returns trigger
 language plpgsql
 as $$
 begin
-  if tg_op = 'UPDATE' then
-    new.updatedAt = now();
-  end if;
-
   new.search = storeCatalog.searchOf(new.id, new.title, new.description, new.vendor, new.productType);
 
   return new;

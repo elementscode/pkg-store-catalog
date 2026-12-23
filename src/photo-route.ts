@@ -1,7 +1,7 @@
 import { Request, Response } from "@elements/app";
-import { authorize } from "../configure";
-import { PhotoType, StoreCatalogAction } from "../models";
-import { photoBytes, photoVersion } from "../photos";
+import { authorize } from "./configure";
+import { PhotoType, StoreCatalogAction } from "./models";
+import { photoBytes, photoVersion } from "./photos";
 
 /* A year, and immutable: a photo's address carries the hash of its bytes,
    so a changed photo has a new address. */
@@ -23,8 +23,8 @@ function holds(req: Request, etag: string): boolean {
 }
 
 /**
- * Serves a photo's bytes as they were uploaded. An app routes it at
- * `${photoPath}/:id`. It answers 304 with no bytes to a browser that sends
+ * Serves a photo's bytes as they were uploaded. The package's router holds
+ * it at `/:id`, and an app mounts the router at `${photoPath}/*`. It answers 304 with no bytes to a browser that sends
  * the photo's ETag, and reads the bytes from the database only when it
  * sends them.
  *

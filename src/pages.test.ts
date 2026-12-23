@@ -9,8 +9,11 @@ import { Product } from "./pages/product/template";
 import searchLoad from "./pages/search";
 import { Search } from "./pages/search/template";
 import { addPhoto } from "./photos";
+import type { AddDetail } from "./models";
+import { ADD_EVENT } from "./models";
 import {
   Pickable,
+  dispatchAdd,
   firstSelection,
   photosFor,
   stockMessage,
@@ -118,6 +121,55 @@ test("store pages", () => {
     equal(filterToQuery(filter), "?q=pot&sort=priceAsc&min=20&max=148.5&opt.Color=Moss%2CClay&opt.Size=5.5+qt");
     equal(filterFromQuery({ sort: "random", min: "cheap", max: "-4", "opt.": "x", "opt.Color": "" }), {});
     equal(filterToQuery({ sort: CardSort.Featured, optionValues: { Color: [] } }), "");
+  });
+
+  test("the add event carries the variant and waits for what its listeners pass", async () => {
+    const outer = new EventTarget();
+    const seen: string[] = [];
+    let release: () => void = () => {};
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    equal(await dispatchAdd(outer, "v-1", 2), 0, "with no listener it returns at once");
+
+    outer.addEventListener(ADD_EVENT, (event) => {
+      const detail = (event as CustomEvent<AddDetail>).detail;
+
+      seen.push(`${detail.variantId} x${detail.quantity}`);
+      detail.waitUntil(held.then(() => seen.push("cart answered")));
+    });
+
+    const adding = dispatchAdd(outer, "v-1", 2).then((heard) => seen.push(`done ${heard}`));
+
+    await Promise.resolve();
+    equal(seen, ["v-1 x2"], "the add is not done while the listener's promise is pending");
+
+    release();
+    await adding;
+    equal(seen, ["v-1 x2", "cart answered", "done 1"]);
+
+    const refusing = new EventTarget();
+    const order: string[] = [];
+
+    refusing.addEventListener(ADD_EVENT, (event) => {
+      const detail = (event as CustomEvent<AddDetail>).detail;
+
+      detail.waitUntil(Promise.reject(new Error("Only 2 left.")));
+      detail.waitUntil(Promise.resolve().then(() => order.push("second settled")));
+    });
+
+    let reason = "";
+
+    try {
+      await dispatchAdd(refusing, "v-1", 3);
+    } catch (e) {
+      reason = (e as Error).message;
+    }
+
+    equal(reason, "Only 2 left.", "a rejection is thrown on");
+    equal(order, ["second settled"], "after every promise has settled");
   });
 
   test("the picked variant, its stock and each value's stock come from the selection", () => {
