@@ -313,4 +313,8 @@ filter panel and the sort select that the collection and search pages use. A
 facet with more than eight values lists the first eight and every ticked
 one, with a "Show all" button for the rest. A change of filter calls the rpc
 `shopCards` and writes the filter to the page
-address with `history.replaceState`.
+address with `history.replaceState`. The grid stays fully drawn while the
+request runs. A card is known by its `id`, so a card in both the old and the
+new list keeps its elements, and a grid decides which photos load at once
+from the cards it is first drawn with, so no photo already in the page is
+loaded again.

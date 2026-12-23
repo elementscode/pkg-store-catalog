@@ -143,17 +143,13 @@
     font-size: var(--text-sm);
   }
 
-  /* The grid dims while new cards load and keeps its place. */
+  /* The grid stays fully drawn while a filter loads: the new cards replace
+     the old ones when they arrive, and a card in both keeps its photo. */
   .store-catalog-browser-results {
     display: flex;
     flex-direction: column;
     gap: var(--space-10);
     min-width: 0;
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
-
-  .store-catalog-browser-results.is-loading {
-    opacity: 0.5;
   }
 
   /* The line a refused request is written on. It keeps its height empty. */

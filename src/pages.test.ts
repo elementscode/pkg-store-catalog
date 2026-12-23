@@ -1,4 +1,5 @@
 import { NotFoundError, Request, Response, test, assert, equal, throws } from "@elements/app";
+import { productCards } from "./cards";
 import { saveCollection, setCollectionProducts } from "./collections";
 import { configure } from "./configure";
 import { CardSort, PhotoType, ProductStatus, ValueStock, formatMoney, priceRange, slugify } from "./models";
@@ -27,7 +28,7 @@ import { Gallery } from "./templates/gallery";
 import { OptionPicker } from "./templates/option-picker";
 import { Price } from "./templates/price";
 import { ProductCard } from "./templates/product-card";
-import { ProductGrid } from "./templates/product-grid";
+import { ProductGrid, eagerIds } from "./templates/product-grid";
 import { SpecsTable } from "./templates/specs-table";
 import { allowAll, makePhoto, makePot, makeProduct, png, unique } from "./test-catalog";
 
@@ -383,6 +384,57 @@ test("store pages", () => {
     assert(empty.includes("No products match"), "no match says so");
     assert(empty.includes(`href='/shop/collections/${none.collections[0].handle}'`), "and links to a collection");
     assert(new Search({ data: blank }).toHtml().includes("Search by a product"), "a blank search asks for one");
+  });
+
+  test("a card that stays in a grid after its cards change keeps the attributes of its photo", () => {
+    allowAll();
+
+    const names = ["One", "Two", "Three", "Four", "Five", "Six"];
+
+    const ids = names.map((name) => {
+      const product = makeProduct(`${name} ${unique()}`);
+
+      makePhoto(product.id);
+      setProductStatus(product.id, ProductStatus.Active);
+
+      return product.id;
+    });
+
+    const cards = productCards({ productIds: ids }).cards;
+
+    equal(cards.length, 6);
+
+    /* The <img> tags of each card in a grid's html, by the card's handle. */
+    const photosOf = (html: string): Record<string, string[]> => {
+      const byHandle: Record<string, string[]> = {};
+
+      for (const item of html.split("<li").slice(1)) {
+        const handle = cards.find((card) => item.includes(`/products/${card.handle}'`))?.handle ?? "";
+
+        byHandle[handle] = item.match(/<img[^>]*>/g) ?? [];
+      }
+
+      return byHandle;
+    };
+
+    const shown = [...cards];
+    const grid = new ProductGrid({ cards: shown });
+    const before = photosOf(grid.toHtml());
+
+    // A filter that drops the first two cards and a sort that turns the
+    // rest around, as new objects with the same ids.
+    shown.splice(0, shown.length, ...cards.slice(2).reverse().map((card) => ({ ...card })));
+
+    const after = photosOf(grid.toHtml());
+
+    equal(Object.keys(after).length, 4);
+    equal(eagerIds(cards), cards.slice(0, 4).map((card) => card.id));
+    assert(after[shown[0].handle][0].includes("loading='lazy'"), "a card that moved to the front stays lazy");
+    assert(after[shown[3].handle][0].includes("loading='eager'"), "a card that moved back stays eager");
+
+    for (const card of shown) {
+      equal(after[card.handle], before[card.handle], `${card.title} keeps its photo as it was`);
+    }
   });
 
   test("the exported templates render a card, a grid, a price, a gallery, a picker and a specs table", () => {

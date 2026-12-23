@@ -7,23 +7,36 @@ import { ProductCard } from "../product-card";
 const EAGER = 4;
 
 /**
+ * The ids of the cards whose photos load at once: the first row of the
+ * cards a grid is first drawn with. A grid decides this once. A filter or a
+ * sort that moves a card never changes the `loading` attribute of a photo
+ * already in the page, which could make the browser fetch it again.
+ */
+export function eagerIds(cards: Card[]): string[] {
+  return cards.slice(0, EAGER).map((card) => card.id);
+}
+
+/**
  * A grid of product cards. `shopPath` is where the app routes the store's
  * pages, and each card links to its product under it. `columns` is how many
- * cards a wide screen has across: 4, or 3 beside a filter panel.
+ * cards a wide screen has across: 4, or 3 beside a filter panel. A card is
+ * known by its `id`, so a card that stays when `cards` changes keeps its
+ * elements and its photos.
  */
 <ProductGrid (
   cards: Card[],
   shopPath: string = "",
   currency: string = "USD",
   columns: 3 | 4 = 4,
+  private eager: string[] = eagerIds(cards),
 )>
   <ul class={["store-catalog-grid", columns === 4 && "is-four"]}>
-    <li e:for={card of cards}>
+    <li e:for={card of cards} e:key={(card: Card) => card.id}>
       <ProductCard
         {card}
         href={productUrl(shopPath, card.handle)}
         {currency}
-        eager={cards.indexOf(card) < EAGER}
+        eager={eager.includes(card.id)}
       />
     </li>
   </ul>

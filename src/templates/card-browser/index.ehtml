@@ -26,7 +26,11 @@ const SORTS = [
 /* How many values of a facet the panel lists before "Show all". */
 const MOST_VALUES = 8;
 
-/** What the shopper has chosen, and the cards that match it. */
+/**
+ * What the shopper has chosen, and the cards that match it. loadingMore is
+ * true while "Show more" waits for its cards. A filter change has no such
+ * state: the cards stay as they are until the new ones replace them.
+ */
 interface BrowserView {
   cards: ProductCard[];
   total: number;
@@ -35,7 +39,7 @@ interface BrowserView {
   min: string;
   max: string;
   open: boolean;
-  loading: boolean;
+  loadingMore: boolean;
   error: string;
 }
 
@@ -52,7 +56,7 @@ function startView(filter: CardFilter, page: CardPage): BrowserView {
     min: unitsOf(filter.minPriceCents),
     max: unitsOf(filter.maxPriceCents),
     open: false,
-    loading: false,
+    loadingMore: false,
     error: "",
   };
 }
@@ -83,11 +87,10 @@ function chosenFilter(filter: CardFilter, view: BrowserView): CardFilter {
 }
 
 /* Loads the first page of what is chosen and writes the choice to the
-   address, so the page can be shared and reloaded. */
+   address, so the page can be shared and reloaded. The grid is not dimmed
+   or cleared while it waits, so no photo flashes. */
 function refresh(filter: CardFilter, view: BrowserView, pageSize: number): void {
   const chosen = chosenFilter(filter, view);
-
-  view.loading = true;
 
   try {
     const page = shopCards({ ...chosen, limit: pageSize, offset: 0 });
@@ -99,12 +102,10 @@ function refresh(filter: CardFilter, view: BrowserView, pageSize: number): void 
   } catch (e) {
     view.error = (e as Error).message;
   }
-
-  view.loading = false;
 }
 
 function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
-  view.loading = true;
+  view.loadingMore = true;
 
   try {
     const page = shopCards({ ...chosenFilter(filter, view), limit: pageSize, offset: view.cards.length });
@@ -116,7 +117,7 @@ function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
     view.error = (e as Error).message;
   }
 
-  view.loading = false;
+  view.loadingMore = false;
 }
 
 function isOn(view: BrowserView, name: string, value: string): boolean {
@@ -293,7 +294,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
       </Button>
     </form>
 
-    <div class={["store-catalog-browser-results", view.loading && "is-loading"]}>
+    <div class="store-catalog-browser-results">
       <ProductGrid e:if={view.cards.length > 0} cards={view.cards} {shopPath} {currency} columns={3} />
       <Empty
         e:else
@@ -304,7 +305,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
       <div class="store-catalog-browser-more">
         <Button
           e:if={view.cards.length < view.total}
-          loading={view.loading}
+          loading={view.loadingMore}
           onclick={() => onMore(filter, view, pageSize)}
         >
           Show more
