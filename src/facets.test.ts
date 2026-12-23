@@ -158,13 +158,15 @@ test("facets", () => {
     ]);
   });
 
-  test("colors of every product are one Color facet, whatever each product calls the option", () => {
+  test("an option with swatches is a facet under its own name, so a material is not a color", () => {
     allowAll();
 
     const shelf = makeCollection(
       [sizes("3.5 qt", "5.5 qt"), colors("Color", ["Moss", "#5f7a52"], ["Clay", "#b5651d"])],
-      [colors("Glaze", ["Moss", "#5f7a52"], ["Chalk", "#ebe5d8"])],
-      [sizes("8 in", "10 in"), colors("Finish", ["Clay", "#b5651d"])],
+      [colors("Color", ["Moss", "#5f7a52"], ["Chalk", "#ebe5d8"])],
+      [sizes("8 in", "10 in"), colors("Material", ["Walnut", "#6b4a32"], ["Brass", "#b08d57"])],
+      [colors("Material", ["Walnut", "#6b4a32"])],
+      [colors("Finish", ["Clay", "#b5651d"])],
     );
 
     const cards = (optionValues: Record<string, string[]>) => {
@@ -177,15 +179,41 @@ test("facets", () => {
       {
         name: "Color",
         values: [
-          { value: "Clay", swatch: "#b5651d", count: 2 },
           { value: "Moss", swatch: "#5f7a52", count: 2 },
           { value: "Chalk", swatch: "#ebe5d8", count: 1 },
+          { value: "Clay", swatch: "#b5651d", count: 1 },
+        ],
+      },
+      {
+        name: "Material",
+        values: [
+          { value: "Walnut", swatch: "#6b4a32", count: 2 },
+          { value: "Brass", swatch: "#b08d57", count: 1 },
         ],
       },
     ]);
     equal(cards({ Color: ["Moss"] }), [shelf.ids[0], shelf.ids[1]]);
-    equal(cards({ Color: ["Chalk"] }), [shelf.ids[1]]);
-    equal(cards({ Color: ["Clay"] }), [shelf.ids[0], shelf.ids[2]]);
-    equal(cards({ Color: ["Clay"], Size: ["10 in"] }), [shelf.ids[2]]);
+    equal(cards({ Color: ["Clay"] }), [shelf.ids[0]], "the Clay finish of another product is not a color");
+    equal(cards({ Color: ["Walnut"] }), []);
+    equal(cards({ Material: ["Walnut"] }), [shelf.ids[2], shelf.ids[3]]);
+    equal(cards({ Material: ["Brass"], Size: ["10 in"] }), [shelf.ids[2]]);
+  });
+
+  test("a value an option has with a swatch on one product and without on another is counted once", () => {
+    const rows = [
+      { ...row("Color", "Moss", 0), colorLike: true, swatch: "#5f7a52" },
+      row("Color", "Moss", 0),
+      row("Color", "Clay", 1),
+    ];
+
+    equal(coherentFacets(rows, [{ name: "Color", products: 1 }], 1), [
+      {
+        name: "Color",
+        values: [
+          { value: "Moss", swatch: "#5f7a52", count: 2 },
+          { value: "Clay", swatch: null, count: 1 },
+        ],
+      },
+    ]);
   });
 });

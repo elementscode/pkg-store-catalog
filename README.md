@@ -169,10 +169,11 @@ of every option in `optionValues` and a price from `minPriceCents` to
 A facet is offered only when its values read as one list for the products
 shown. `coherentFacets` in `src/facets.ts` decides:
 
-- Every option with color swatches, whatever a product calls it (`Color`,
-  `Glaze`, `Finish`), is one facet named `Color`, with the color most
-  products come in first. `optionValues: { Color: ["Moss"] }` matches a
-  variant with that value of any such option.
+- A facet has the name of its option. An option with color swatches is a
+  facet under its own name, with the value most products come in first, so
+  `Color`, `Glaze` and `Material` are three facets.
+  `optionValues: { Color: ["Moss"] }` matches a variant with that value of
+  an option named `Color`.
 - Any other option is a facet only when two or more products have an option
   without swatches, every one of them has this one, and its values are on
   one scale: numbers of

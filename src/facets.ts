@@ -1,8 +1,5 @@
 import { FacetOption, FacetValue } from "./models";
 
-/** The name of the one facet that holds every color-like option. */
-export const COLOR_FACET = "Color";
-
 /**
  * One value of one option name among the products a shopper is looking at.
  * colorLike is whether the option it belongs to draws its values as color
@@ -149,8 +146,8 @@ function byCount(a: FacetValue, b: FacetValue): number {
   return b.count - a.count || a.value.localeCompare(b.value);
 }
 
-/* The rows of one facet as its values, with two rows of one value, from two
-   options of different names, counted as one. */
+/* The rows of one facet as its values, with two rows of one value, from an
+   option with swatches and one without, counted as one. */
 function valuesOf(rows: FacetRow[]): FacetValue[] {
   const values: FacetValue[] = [];
 
@@ -170,17 +167,19 @@ function valuesOf(rows: FacetRow[]): FacetValue[] {
 
 /**
  * The facets a filter panel offers for the products a shopper is looking
- * at, so that every list of values reads as one list:
+ * at, so that every list of values reads as one list. A facet has the name
+ * of its option:
  *
- * - Every color-like option, whatever a product calls it, is one facet
- *   named "Color", with the color most products come in first.
+ * - An option with color swatches is a facet under its own name, with the
+ *   value most products come in first. "Color", "Glaze" and "Material" are
+ *   three facets, so a wood is never listed among the colors.
  * - Any other option is a facet only when two or more products have an
  *   option of that kind, every one of them has this one, and its values are
  *   on one scale: all numbers
  *   of one unit, all letter sizes, or all words. Quarts beside inches, or
  *   "S" beside "10 in", make no facet.
- * - The values of a facet are in the order of their scale: by amount, or
- *   S before M before L, and words in the merchant's order.
+ * - The values of such a facet are in the order of their scale: by amount,
+ *   or S before M before L, and words in the merchant's order.
  * - A facet with one value is left out, because it filters nothing.
  *
  * `sized` is how many of the products have an option that is not
@@ -188,20 +187,24 @@ function valuesOf(rows: FacetRow[]): FacetValue[] {
  */
 export function coherentFacets(rows: FacetRow[], coverage: FacetCoverage[], sized: number): FacetOption[] {
   const facets: FacetOption[] = [];
-  const colors = valuesOf(rows.filter((row) => row.colorLike)).sort(byCount);
+  const swatched = [...new Set(rows.filter((row) => row.colorLike).map((row) => row.name))];
 
   for (const each of coverage) {
-    const own = rows.filter((row) => !row.colorLike && row.name === each.name);
+    const own = rows.filter((row) => row.name === each.name);
     const whole = each.products === sized && sized > 1;
-    const taken = each.name === COLOR_FACET && colors.length > 1;
+    const taken = swatched.includes(each.name);
 
     if (whole && !taken && own.length > 1 && oneScale(own.map((row) => row.value))) {
       facets.push({ name: each.name, values: valuesOf(own.sort(byScale)) });
     }
   }
 
-  if (colors.length > 1) {
-    facets.push({ name: COLOR_FACET, values: colors });
+  for (const name of swatched) {
+    const values = valuesOf(rows.filter((row) => row.name === name)).sort(byCount);
+
+    if (values.length > 1) {
+      facets.push({ name, values });
+    }
   }
 
   return facets;

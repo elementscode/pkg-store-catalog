@@ -1,6 +1,6 @@
 import { Sql, db, sql } from "@elements/app";
 import { storeCatalogOptions } from "./configure";
-import { COLOR_FACET, FacetCoverage, FacetRow, coherentFacets } from "./facets";
+import { FacetCoverage, FacetRow, coherentFacets } from "./facets";
 import {
   CARD_SORTS,
   CardFacets,
@@ -70,16 +70,6 @@ const COLOR_LIKE = sql`exists (
     and colored.swatch is not null
 )`;
 
-/* The options a ticked facet names. The Color facet holds every color-like
-   option, whatever its product calls it. */
-function optionNamed(name: string): Sql {
-  if (name === COLOR_FACET) {
-    return sql`(o.name = ${name} or ${COLOR_LIKE})`;
-  }
-
-  return sql`o.name = ${name}`;
-}
-
 /* The filters of the panel: the product has one variant with a ticked value
    of every filtered option and a price in the range. */
 function panelCondition(filter: CardFilter): Sql {
@@ -102,7 +92,7 @@ function panelCondition(filter: CardFilter): Sql {
         join storeCatalog.options o on o.id = ov.optionId
         where
           vov.variantId = v.id
-          and ${optionNamed(name)}
+          and o.name = ${name}
           and ov.value = any(${values}::text[])
       )`);
     }
