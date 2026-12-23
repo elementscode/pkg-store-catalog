@@ -531,7 +531,9 @@ function onSaveDetails(data: ProductEditorData, editor: Editor): void {
     });
 
     if (isNew(editor)) {
+      editor.detailsNote.saving = false;
       redirect(`${data.path}/${saved.id}`);
+
       return;
     }
 
