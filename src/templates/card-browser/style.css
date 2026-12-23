@@ -100,6 +100,15 @@
     box-shadow: inset 0 0 0 1px var(--ink);
   }
 
+  /* The theme's focus ring, around the hairline of a ticked value. */
+  .store-catalog-browser-value:focus-visible {
+    box-shadow: var(--focus-ring);
+  }
+
+  .store-catalog-browser-value.is-on:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--ink), var(--focus-ring);
+  }
+
   .store-catalog-browser-disc {
     width: var(--space-3);
     height: var(--space-3);

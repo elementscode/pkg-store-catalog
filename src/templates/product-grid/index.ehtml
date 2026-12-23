@@ -1,4 +1,5 @@
 import "./style.css";
+import { untracked } from "@elements/ui/behaviors";
 import { ProductCard as Card, productUrl } from "../../models";
 import { ProductCard } from "../product-card";
 
@@ -28,7 +29,7 @@ export function eagerIds(cards: Card[]): string[] {
   shopPath: string = "",
   currency: string = "USD",
   columns: 3 | 4 = 4,
-  private eager: string[] = eagerIds(cards),
+  private eager: string[] = untracked(() => eagerIds(cards)),
 )>
   <ul class={["store-catalog-grid", columns === 4 && "is-four"]}>
     <li e:for={card of cards} e:key={(card: Card) => card.id}>

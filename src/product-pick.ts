@@ -96,6 +96,27 @@ export function firstSelection(product: Pickable): Record<string, string> {
 }
 
 /**
+ * What a page picks when its address names a variant: the values of that
+ * variant. With no id, or the id of no variant of the product, it is what
+ * `firstSelection` picks.
+ */
+export function selectionOf(product: Pickable, variantId: string | null): Record<string, string> {
+  const variant = product.variants.find((each) => each.id === variantId);
+
+  if (!variant) {
+    return firstSelection(product);
+  }
+
+  const selected: Record<string, string> = {};
+
+  for (const option of product.options) {
+    selected[option.id] = option.values.find((each) => variant.optionValueIds.includes(each.id))?.id ?? "";
+  }
+
+  return selected;
+}
+
+/**
  * The stock of every option value, by value id, given the rest of what is
  * picked: the stock of the variant the shopper would have by picking it.
  */

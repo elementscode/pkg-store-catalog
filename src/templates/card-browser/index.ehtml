@@ -1,4 +1,6 @@
 import "./style.css";
+import { flush } from "@elements/app";
+import { focusElement, focusFirst, tabbables } from "@elements/ui/behaviors";
 import { Button } from "@elements/ui/button";
 import { Empty } from "@elements/ui/empty";
 import { Input } from "@elements/ui/input";
@@ -110,11 +112,26 @@ function refresh(filter: CardFilter, view: BrowserView, pageSize: number): void 
   }
 }
 
-function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
+/* "Show more" is removed once every card is shown. When the press that
+   loaded the last cards removed it, focus goes to the first card it added. */
+function focusAdded(results: Element | null, button: HTMLElement, shown: number): void {
+  if (button.isConnected || !results) {
+    return;
+  }
+
+  const added = results.querySelectorAll<HTMLElement>(".store-catalog-grid > li")[shown];
+
+  focusElement(added?.querySelector<HTMLElement>("a"));
+}
+
+function onMore(filter: CardFilter, view: BrowserView, pageSize: number, button: HTMLElement): void {
+  const results = button.closest(".store-catalog-browser-results");
+  const shown = view.cards.length;
+
   view.loadingMore = true;
 
   try {
-    const page = shopCards({ ...chosenFilter(filter, view), limit: pageSize, offset: view.cards.length });
+    const page = shopCards({ ...chosenFilter(filter, view), limit: pageSize, offset: shown });
 
     view.cards = [...view.cards, ...page.cards];
     view.total = page.total;
@@ -124,6 +141,8 @@ function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
   }
 
   view.loadingMore = false;
+  flush();
+  focusAdded(results, button, shown);
 }
 
 function isOn(view: BrowserView, name: string, value: string): boolean {
@@ -155,7 +174,15 @@ function chosenCount(view: BrowserView): number {
   return ticked + prices;
 }
 
-function onClear(filter: CardFilter, view: BrowserView, pageSize: number): void {
+/* "Clear filters" is disabled once nothing is chosen, and a disabled button
+   cannot keep focus. Focus goes to the first control of the panel first. */
+function onClear(filter: CardFilter, view: BrowserView, pageSize: number, button: HTMLElement): void {
+  const panel = button.closest("form");
+
+  if (panel) {
+    focusFirst(tabbables(panel));
+  }
+
   view.optionValues = {};
   view.min = "";
   view.max = "";
@@ -294,7 +321,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
         size="sm"
         variant="ghost"
         disabled={chosenCount(view) === 0}
-        onclick={() => onClear(filter, view, pageSize)}
+        onclick={(event: Event) => onClear(filter, view, pageSize, event.currentTarget as HTMLElement)}
       >
         Clear filters
       </Button>
@@ -312,7 +339,7 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
         <Button
           e:if={view.cards.length < view.total}
           loading={view.loadingMore}
-          onclick={() => onMore(filter, view, pageSize)}
+          onclick={(event: Event) => onMore(filter, view, pageSize, event.currentTarget as HTMLElement)}
         >
           Show more
         </Button>

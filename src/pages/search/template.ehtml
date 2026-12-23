@@ -5,6 +5,16 @@ import { Input } from "@elements/ui/input";
 import { collectionUrl } from "../../models";
 import { CardBrowser } from "../../templates/card-browser";
 
+/* Loads the page again for what was typed. The field first goes back to the
+   search this page shows: a browser that keeps the page for its Back button
+   keeps it as it was left, and its field then matches its results. */
+function onSubmit(data: SearchData, form: { q: string }): void {
+  const typed = form.q;
+
+  form.q = data.query;
+  location.assign(`${data.shopPath}/search?q=${encodeURIComponent(typed)}`);
+}
+
 /**
  * The search page: a field that searches products by title, description,
  * vendor, SKU and spec, and the products that match, with the same filters
@@ -24,6 +34,7 @@ import { CardBrowser } from "../../templates/card-browser";
         role="search"
         method="get"
         action={`${data.shopPath}/search`}
+        onsubmit={() => onSubmit(data, form)}
       >
         <Input
           type="search"

@@ -6,8 +6,8 @@ import { ValueStock, Variant, collectionUrl } from "../../models";
 import {
   availableOf,
   dispatchAdd,
-  firstSelection,
   photosFor,
+  selectionOf,
   stockMessage,
   stockOf,
   valueStocks,
@@ -32,7 +32,29 @@ interface Pick {
 }
 
 function startPick(data: ProductData): Pick {
-  return { selected: firstSelection(data), quantity: 1, adding: false, note: "", failed: false };
+  return {
+    selected: selectionOf(data, data.variantId),
+    quantity: 1,
+    adding: false,
+    note: "",
+    failed: false,
+  };
+}
+
+/* Writes the picked variant to the address after a press in the options, so
+   a reload or a shared link opens on it. The entry in the browser's history
+   is replaced, so Back still leaves the product. A choice no variant has
+   leaves the address as it is. */
+function keepPick(data: ProductData, pick: Pick): void {
+  const variant = picked(data, pick);
+  const address = new URL(location.href);
+
+  if (!variant || address.searchParams.get("variant") === variant.id) {
+    return;
+  }
+
+  address.searchParams.set("variant", variant.id);
+  history.replaceState(history.state, "", address);
 }
 
 function picked(data: ProductData, pick: Pick): Variant | undefined {
@@ -86,7 +108,9 @@ function refusalText(reason: unknown): string {
 
 /* Dispatches the add event from the button with the picked variant, and
    waits for the promises its listeners pass to waitUntil. The button reads
-   "Adding" until they settle, and a refusal is written under the button. */
+   "Adding" until they settle, and a refusal is written under the button.
+   However the add ends, a lost connection included, the button reads "Add
+   to bag" again. */
 async function onAdd(data: ProductData, pick: Pick, button: EventTarget | null): Promise<void> {
   const variant = picked(data, pick);
   const quantity = Math.min(Math.max(1, Math.floor(pick.quantity ?? 1)), mostOf(data, pick));
@@ -106,9 +130,9 @@ async function onAdd(data: ProductData, pick: Pick, button: EventTarget | null):
   } catch (e) {
     pick.note = refusalText(e);
     pick.failed = true;
+  } finally {
+    pick.adding = false;
   }
-
-  pick.adding = false;
 }
 
 function paragraphs(description: string): string[] {
@@ -151,12 +175,13 @@ function paragraphs(description: string): string[] {
             />
           </header>
 
-          <OptionPicker
-            e:if={data.options.length > 0}
-            options={data.options}
-            selected={pick.selected}
-            states={valueStocks(data, pick.selected)}
-          />
+          <div e:if={data.options.length > 0} onclick={() => keepPick(data, pick)}>
+            <OptionPicker
+              options={data.options}
+              selected={pick.selected}
+              states={valueStocks(data, pick.selected)}
+            />
+          </div>
 
           <p class={["store-catalog-product-stock", stockClass(data, pick)]} aria-live="polite">
             {stockMessage(data, picked(data, pick))}

@@ -84,6 +84,16 @@
     box-shadow: none;
   }
 
+  /* The theme's focus ring, around the hairline of a picked value. */
+  .store-catalog-option-value:focus-visible,
+  .store-catalog-option-value.is-swatch:focus-visible {
+    box-shadow: var(--focus-ring);
+  }
+
+  .store-catalog-option-value.is-picked:not(.is-swatch):focus-visible {
+    box-shadow: inset 0 0 0 1px var(--ink), var(--focus-ring);
+  }
+
   .store-catalog-option-disc {
     display: block;
     width: calc(var(--space-9) - var(--space-2) - 2px);

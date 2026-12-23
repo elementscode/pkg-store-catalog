@@ -44,6 +44,7 @@ import {
   orderPhotos,
   uploadPhotos,
 } from "../../rpc";
+import { removeRowKeepingFocus } from "../../row-focus";
 
 const PHOTO_TYPES = "image/svg+xml,image/png,image/jpeg,image/webp,image/gif";
 
@@ -617,6 +618,10 @@ function onAddSpec(editor: Editor): void {
   editor.specs.push({ id: nextId(editor), name: "", value: "" });
 }
 
+function onRemoveSpec(editor: Editor, spec: SpecRow, button: HTMLElement): void {
+  removeRowKeepingFocus(button, ".store-catalog-product-editor-specs", () => removeRow(editor.specs, spec));
+}
+
 function onSaveSpecs(editor: Editor): void {
   begin(editor.specsNote);
 
@@ -1010,7 +1015,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
                   size="sm"
                   icon
                   label="Remove spec"
-                  onclick={() => removeRow(editor.specs, spec)}
+                  onclick={(event: Event) => onRemoveSpec(editor, spec, event.currentTarget as HTMLElement)}
                 >
                   <Icon name="trash" />
                 </Button>

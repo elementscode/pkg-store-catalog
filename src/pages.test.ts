@@ -17,6 +17,7 @@ import {
   dispatchAdd,
   firstSelection,
   photosFor,
+  selectionOf,
   stockMessage,
   stockOf,
   valueStocks,
@@ -237,6 +238,21 @@ test("store pages", () => {
     equal(data.related.map((card) => card.id), [mug.id]);
     equal(data.specs.map((spec) => spec.name), ["Material"]);
     equal(data.photos.length, 2);
+  });
+
+  test("the product page starts on the variant its address names", () => {
+    allowAll();
+
+    const { pot } = makeShop();
+    const variants = listVariants(pot.product.id);
+    const named = productLoad(request({ handle: pot.product.handle }, { variant: variants[2].id }), RESPONSE);
+    const unknown = productLoad(request({ handle: pot.product.handle }, { variant: "no-such-variant" }), RESPONSE);
+
+    equal(named.variantId, variants[2].id);
+    equal(variantOf(named, selectionOf(named, named.variantId))?.id, variants[2].id);
+    equal(productLoad(request({ handle: pot.product.handle }), RESPONSE).variantId, null);
+    equal(unknown.variantId, null);
+    equal(selectionOf(unknown, unknown.variantId), firstSelection(unknown));
   });
 
   test("the product page awaits an async availability hook", async () => {

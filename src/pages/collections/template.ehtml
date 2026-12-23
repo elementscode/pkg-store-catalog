@@ -20,6 +20,7 @@ import { Textarea } from "@elements/ui/textarea";
 import { Collection, ProductStatus, collectionUrl, statusName } from "../../models";
 import type { CollectionsState } from "../../collections";
 import { deleteCollection, editCollection } from "../../rpc";
+import { removeRowKeepingFocus } from "../../row-focus";
 
 interface Choice {
   value: string;
@@ -188,8 +189,10 @@ function onMove(form: CollectionForm, member: CollectionProduct, by: number): vo
   form.members.splice(from + by, 0, member);
 }
 
-function onRemove(form: CollectionForm, member: CollectionProduct): void {
-  form.members.splice(form.members.indexOf(member), 1);
+function onRemove(form: CollectionForm, member: CollectionProduct, button: HTMLElement): void {
+  removeRowKeepingFocus(button, ".store-catalog-collections-members", () => {
+    form.members.splice(form.members.indexOf(member), 1);
+  });
 }
 
 function onAdd(form: CollectionForm, products: CollectionProduct[]): void {
@@ -453,7 +456,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
                       size="sm"
                       icon
                       label="Remove from the collection"
-                      onclick={() => onRemove(form, member)}
+                      onclick={(event: Event) => onRemove(form, member, event.currentTarget as HTMLElement)}
                     >
                       <Icon name="x" />
                     </Button>

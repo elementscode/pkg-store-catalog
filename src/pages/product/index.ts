@@ -19,7 +19,9 @@ import { findProductByHandle, productDetail } from "../../products";
  * What a product's page shows. availability is how many of each variant can
  * be bought, by variant id, with null for a variant nothing counts.
  * collection is the first collection the product is in, for the trail above
- * the title, and related are other products of it.
+ * the title, and related are other products of it. variantId is the
+ * variant the address names with `?variant=`, which the page starts on, or
+ * null when it names none of the product's.
  */
 export interface ProductData {
   title: string;
@@ -29,6 +31,7 @@ export interface ProductData {
   product: Product;
   options: ProductOption[];
   variants: Variant[];
+  variantId: string | null;
   specs: Spec[];
   photos: Photo[];
   availability: Record<string, number | null>;
@@ -54,6 +57,7 @@ export default function load(req: Request, res: Response): ProductData {
   }
 
   const detail = productDetail(product.id);
+  const named = detail.variants.find((variant) => variant.id === req.query?.variant);
 
   return {
     title: product.title,
@@ -63,6 +67,7 @@ export default function load(req: Request, res: Response): ProductData {
     product,
     options: detail.options,
     variants: detail.variants,
+    variantId: named?.id ?? null,
     specs: detail.specs,
     photos: detail.photos,
     availability: availabilityOf(detail.variants.map((variant) => variant.id)),

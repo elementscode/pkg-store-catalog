@@ -422,7 +422,7 @@ Each page is a `load` function and a template with one attribute, `data`.
 | Folder | Tag | Data type | Route | `load` reads |
 |---|---|---|---|---|
 | `collection` | `<Collection>` | `CollectionData` | `${shopPath}/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
-| `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle` |
+| `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle`; query `variant` |
 | `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
 | `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` |
 | `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id`, where `:id` is a product id or `new` | `params.id` |
@@ -435,6 +435,11 @@ products page reads one page of 25 products and their count, and its search,
 status and page are in the address. It links to `collectionsPath`. An app
 that leaves that option out routes the collections page at
 `${path}/collections`, before `${path}/:id`.
+
+The product page writes the picked variant's id to the address
+(`?variant=`) each time a shopper picks an option value, replacing the
+entry in the browser's history, and starts on the variant the address names
+(`ProductData.variantId`). A reload or a shared link opens on that variant.
 
 The search page with no products to show, before a search and when nothing
 matches, links to up to eight collections that hold a product

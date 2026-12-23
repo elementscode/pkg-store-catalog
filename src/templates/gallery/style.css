@@ -67,6 +67,13 @@
     border-color: var(--ink);
   }
 
+  /* The strip scrolls and would cut a ring drawn outside a photo, so the
+     focus ring is drawn inside it, over the photo. */
+  .store-catalog-gallery-thumb:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
   .store-catalog-gallery-thumb img {
     position: absolute;
     inset: 0;
