@@ -1,0 +1,127 @@
+import { ForbiddenError } from "@elements/app";
+import { StoreCatalogAction } from "./models";
+
+/**
+ * Plain values from the app's config.jsoc, passed as `config.storeCatalog`.
+ */
+export interface StoreCatalogOptions {
+  /** The path the app routes the merchant's pages under. Links in those pages start with it. */
+  path?: string;
+
+  /**
+   * The path the app routes the store's pages under, "" for the root. A
+   * product is at `${shopPath}/products/:handle`, a collection at
+   * `${shopPath}/collections/:handle` and search at `${shopPath}/search`.
+   */
+  shopPath?: string;
+
+  /** The path the app routes the photo route under. A photo is at `${photoPath}/:id`. */
+  photoPath?: string;
+
+  /** The currency every price is written in. */
+  currency?: string;
+}
+
+/** Functions the app passes to the catalog. */
+export interface StoreCatalogHooks {
+  /**
+   * Decides whether the current session may take an action in the catalog.
+   * It throws to refuse. Every page's load, every `@rpc` function and the
+   * photo route call it first with the action they perform. With no
+   * `authorize` passed, they refuse.
+   */
+  authorize?: (action: StoreCatalogAction) => unknown;
+
+  /**
+   * Returns how many of each variant can be bought now, by variant id. A
+   * variant left out of the answer is in stock. With no `availability`
+   * passed, every variant is in stock.
+   */
+  availability?: (variantIds: string[]) => Record<string, number> | Promise<Record<string, number>>;
+}
+
+const DEFAULTS: Required<StoreCatalogOptions> = {
+  path: "/products",
+  shopPath: "",
+  photoPath: "/photos",
+  currency: "USD",
+};
+
+let options: Required<StoreCatalogOptions> = DEFAULTS;
+
+let hooks: StoreCatalogHooks = {};
+
+/**
+ * Sets the catalog's options and hooks. Call it in the app's
+ * setup/packages.ts, which the web server, the job worker and tests all run.
+ *
+ * @server
+ */
+export function configure(opts?: StoreCatalogOptions, fns?: StoreCatalogHooks): void {
+  options = { ...DEFAULTS, ...opts };
+  hooks = { ...fns };
+}
+
+/** @server */
+export function storeCatalogOptions(): Required<StoreCatalogOptions> {
+  return options;
+}
+
+/**
+ * Returns the value of a hook that may be async. A hook the app passes can
+ * query the database, and the build then makes it async. The build awaits
+ * this call, so the functions that call hooks are written like the rest of
+ * the package, without `await`.
+ *
+ * @redirect to=settleAsync
+ */
+export function settle<T>(value: T | Promise<T>): T {
+  return value as T;
+}
+
+export async function settleAsync<T>(value: T | Promise<T>): Promise<T> {
+  return await value;
+}
+
+/**
+ * Throws unless the app's `authorize` hook allows the current session to
+ * take the action. The hook's answer is waited for, so a hook that reads
+ * the user's roles from the database refuses before anything is loaded or
+ * written.
+ *
+ * @server
+ */
+export function authorize(action: StoreCatalogAction): void {
+  if (!hooks.authorize) {
+    throw new ForbiddenError(
+      "@elements/store-catalog: pass an authorize function to storeCatalog.configure() to allow access.",
+    );
+  }
+
+  settle(hooks.authorize(action));
+}
+
+/**
+ * How many of each variant can be bought now, from the app's `availability`
+ * hook. A variant the hook does not name, and every variant when there is no
+ * hook, has null: it is in stock and nothing counts it.
+ *
+ * @server
+ */
+export function availabilityOf(variantIds: string[]): Record<string, number | null> {
+  const known: Record<string, number> = {};
+
+  if (hooks.availability && variantIds.length > 0) {
+    Object.assign(known, settle(hooks.availability(variantIds)));
+  }
+
+  const result: Record<string, number | null> = {};
+
+  for (const variantId of variantIds) {
+    const count = known[variantId];
+
+    result[variantId] = typeof count === "number" ? count : null;
+  }
+
+  return result;
+}
