@@ -297,7 +297,7 @@ function facetsOf(filter: CardFilter): CardFacets {
       o.name,
       ov.value
     order by
-      min(o.position),
+      avg(o.position),
       o.name,
       min(ov.position),
       ov.value
@@ -443,12 +443,12 @@ function summaries(condition: Sql): VariantSummary[] {
       join storeCatalog.photoData d on d.photoId = f.id
       where f.productId = v.productId
       order by
-        (f.variantId = v.id) desc nulls last,
-        (f.optionValueId in (
+        coalesce(f.variantId = v.id, false) desc,
+        coalesce(f.optionValueId in (
           select vov.optionValueId
           from storeCatalog.variantOptionValues vov
           where vov.variantId = v.id
-        )) desc nulls last,
+        ), false) desc,
         (f.variantId is null and f.optionValueId is null) desc,
         f.position,
         f.id

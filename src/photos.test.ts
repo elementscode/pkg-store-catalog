@@ -1,0 +1,239 @@
+import { NotFoundError, Request, Response, ValidationError, test, assert, equal, throws } from "@elements/app";
+import { configure } from "./configure";
+import { imageSize, sniffPhotoType } from "./image-size";
+import { PhotoType } from "./models";
+import {
+  addPhoto,
+  listPhotos,
+  photoBytes,
+  removePhoto,
+  reorderPhotos,
+  setPhotoAlt,
+  setPhotoOptionValue,
+} from "./photos";
+import { listOptions } from "./products";
+import servePhoto from "./routes/photo";
+import { NO_ID, allowAll, gif, jpeg, makePhoto, makePot, makeProduct, png, svg, webp } from "./test-catalog";
+
+/* What the photo route set on its response. */
+interface Sent {
+  statusCode: number;
+  headers: Record<string, string | number>;
+  ended: boolean;
+}
+
+function request(id: string, etag?: string): Request {
+  const headers: Record<string, string> = {};
+
+  if (etag) {
+    headers["if-none-match"] = etag;
+  }
+
+  return { params: { id }, query: {}, headers } as unknown as Request;
+}
+
+function response(): Sent & Response {
+  const sent = {
+    statusCode: 200,
+    headers: {} as Record<string, string | number>,
+    ended: false,
+
+    setHeader(name: string, value: string | number): void {
+      sent.headers[name] = value;
+    },
+
+    end(): void {
+      sent.ended = true;
+    },
+  };
+
+  return sent as unknown as Sent & Response;
+}
+
+test("photos", () => {
+  test("the size of a picture is read from the header of each kind of file", () => {
+    equal(imageSize(PhotoType.Png, png(800, 1000)), { width: 800, height: 1000 });
+    equal(imageSize(PhotoType.Gif, gif(320, 400)), { width: 320, height: 400 });
+    equal(imageSize(PhotoType.Jpeg, jpeg(1600, 2000)), { width: 1600, height: 2000 });
+    equal(imageSize(PhotoType.Webp, webp(1200, 1500)), { width: 1200, height: 1500 });
+    equal(imageSize(PhotoType.Svg, svg(400, 500)), { width: 400, height: 500 });
+    equal(imageSize(PhotoType.Png, Buffer.from("short")), null);
+    equal(imageSize(PhotoType.Jpeg, Buffer.from([0xff, 0xd8, 0xff, 0xd9])), null);
+  });
+
+  test("the two other WebP layouts and an SVG with a width and height are read too", () => {
+    const lossy = Buffer.concat([
+      Buffer.from("RIFF\x1a\x00\x00\x00WEBPVP8 \x0e\x00\x00\x00", "latin1"),
+      Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0x20, 0x03, 0xe8, 0x03]),
+    ]);
+
+    // 14 bits of width less one, then 14 bits of height less one.
+    const bits = 799 + 999 * 16384;
+
+    const lossless = Buffer.concat([
+      Buffer.from("RIFF\x1a\x00\x00\x00WEBPVP8L\x0e\x00\x00\x00\x2f", "latin1"),
+      Buffer.from([bits % 256, (bits >> 8) % 256, (bits >> 16) % 256, bits >> 24, 0, 0, 0, 0, 0]),
+    ]);
+
+    const sized = Buffer.from(`<?xml version="1.0"?>\n<svg width="640px" height='800' viewBox="0 0 4 5"></svg>`);
+    const percent = Buffer.from(`<svg width="100%" height="100%"></svg>`);
+
+    equal(imageSize(PhotoType.Webp, lossy), { width: 800, height: 1000 });
+    equal(imageSize(PhotoType.Webp, lossless), { width: 800, height: 1000 });
+    equal(imageSize(PhotoType.Svg, sized), { width: 640, height: 800 });
+    equal(imageSize(PhotoType.Svg, percent), null);
+  });
+
+  test("the kind of a file is read from its bytes", () => {
+    equal(sniffPhotoType(png(1, 1)), PhotoType.Png);
+    equal(sniffPhotoType(gif(1, 1)), PhotoType.Gif);
+    equal(sniffPhotoType(jpeg(1, 1)), PhotoType.Jpeg);
+    equal(sniffPhotoType(webp(1, 1)), PhotoType.Webp);
+    equal(sniffPhotoType(svg(1, 1)), PhotoType.Svg);
+    equal(sniffPhotoType(Buffer.from("<html><body>hello</body></html>")), null);
+  });
+
+  test("addPhoto stores the file as it is, reads its size and puts it after the others", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const first = addPhoto({ productId: product.id, contentType: "image/jpeg", data: jpeg(1600, 2000), alt: " Front " });
+    const second = addPhoto({ productId: product.id, contentType: PhotoType.Svg, data: svg(400, 500) });
+    const stated = addPhoto({ productId: product.id, contentType: "image/png", data: png(1, 1), width: 80, height: 100 });
+
+    equal(first.width, 1600);
+    equal(first.height, 2000);
+    equal(first.alt, "Front");
+    equal(first.position, 0);
+    equal(first.contentType, PhotoType.Jpeg);
+    equal(first.url, `/photos/${first.id}?v=${first.hash.slice(0, 12)}`);
+    equal(second.position, 1);
+    equal(second.alt, "");
+    equal(stated.width, 80);
+    equal(stated.height, 100);
+    equal(Buffer.compare(photoBytes(first.id).data, jpeg(1600, 2000)), 0);
+    equal(photoBytes(second.id).contentType, PhotoType.Svg);
+    equal(photoBytes(second.id).hash, second.hash);
+    equal(listPhotos(product.id).map((photo) => photo.id), [first.id, second.id, stated.id]);
+  });
+
+  test("addPhoto refuses a file that is not a picture, or not the picture it says it is", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const html = Buffer.from("<html><script>alert(1)</script></html>");
+
+    assert(throws(() => addPhoto({ productId: product.id, contentType: "text/html", data: html })) instanceof ValidationError);
+    assert(throws(() => addPhoto({ productId: product.id, contentType: "image/png", data: html })) instanceof ValidationError);
+    assert(
+      throws(() => addPhoto({ productId: product.id, contentType: "image/png", data: jpeg(10, 10) }))
+        instanceof ValidationError,
+    );
+    assert(
+      throws(() => addPhoto({ productId: product.id, contentType: "image/png", data: Buffer.alloc(0) }))
+        instanceof ValidationError,
+    );
+    assert(
+      throws(() => addPhoto({ productId: product.id, contentType: "image/svg+xml", data: Buffer.from("<svg></svg>") }))
+        instanceof ValidationError,
+    );
+    throws(() => addPhoto({ productId: NO_ID, contentType: "image/png", data: png(1, 1) }));
+    equal(listPhotos(product.id).length, 0);
+  });
+
+  test("a photo can belong to a variant or to an option value of its product", () => {
+    allowAll();
+
+    const { product, variants } = makePot();
+    const moss = listOptions(product.id)[1].values[0];
+    const data = png(800, 1000);
+
+    const ofVariant = addPhoto({ productId: product.id, variantId: variants[0].id, contentType: "image/png", data });
+    const ofColor = addPhoto({ productId: product.id, optionValueId: moss.id, contentType: "image/png", data });
+
+    equal(ofVariant.variantId, variants[0].id);
+    equal(ofColor.optionValueId, moss.id);
+    equal(setPhotoOptionValue(ofVariant.id, moss.id).optionValueId, moss.id);
+    equal(setPhotoOptionValue(ofColor.id, null).optionValueId, null);
+  });
+
+  test("photos are put in a new order, described and removed", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const a = makePhoto(product.id, "A");
+    const b = makePhoto(product.id, "B");
+    const c = makePhoto(product.id, "C");
+    const other = makePhoto(makeProduct("Pan").id, "Other");
+
+    const ordered = reorderPhotos(product.id, [c.id, a.id, other.id]);
+
+    equal(ordered.map((photo) => photo.alt), ["C", "A", "B"]);
+    equal(listPhotos(other.productId)[0].position, 0);
+    equal(setPhotoAlt(b.id, " The lid, seen from above ").alt, "The lid, seen from above");
+
+    removePhoto(a.id);
+
+    equal(listPhotos(product.id).map((photo) => photo.alt), ["C", "The lid, seen from above"]);
+    assert(throws(() => photoBytes(a.id)) instanceof NotFoundError);
+    assert(throws(() => photoBytes("not-an-id")) instanceof NotFoundError);
+    throws(() => setPhotoAlt(NO_ID, "x"));
+  });
+
+  test("the photo route serves the bytes with their type, length, a year of caching and an ETag", () => {
+    allowAll();
+
+    const photo = makePhoto(makeProduct().id);
+    const res = response();
+    const body = servePhoto(request(photo.id), res);
+
+    equal(Buffer.compare(body as Buffer, png(800, 1000)), 0);
+    equal(res.statusCode, 200);
+    equal(res.headers["Content-Type"], "image/png");
+    equal(res.headers["Content-Length"], png(800, 1000).length);
+    equal(res.headers["Cache-Control"], "public, max-age=31536000, immutable");
+    equal(res.headers["ETag"], `"${photo.hash}"`);
+    equal(res.headers["Content-Security-Policy"], undefined);
+  });
+
+  test("the photo route answers 304 with no bytes to a browser that has the photo", () => {
+    allowAll();
+
+    const photo = makePhoto(makeProduct().id);
+    const res = response();
+    const body = servePhoto(request(photo.id, `W/"other", "${photo.hash}"`), res);
+    const stale = response();
+
+    equal(body, undefined);
+    equal(res.statusCode, 304);
+    equal(res.ended, true);
+    equal(res.headers["ETag"], `"${photo.hash}"`);
+    assert(servePhoto(request(photo.id, `"an-older-hash"`), stale) !== undefined, "an old ETag gets the bytes");
+    equal(stale.statusCode, 200);
+  });
+
+  test("the photo route serves an SVG as a picture that can run nothing, and 404s an unknown id", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const photo = addPhoto({ productId: product.id, contentType: PhotoType.Svg, data: svg(400, 500) });
+    const res = response();
+
+    servePhoto(request(photo.id), res);
+
+    equal(res.headers["Content-Type"], "image/svg+xml");
+    equal(res.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    assert(throws(() => servePhoto(request(NO_ID), response())) instanceof NotFoundError);
+    assert(throws(() => servePhoto(request("../etc"), response())) instanceof NotFoundError);
+  });
+
+  test("the photo route asks the authorize hook, and refuses with none", () => {
+    allowAll();
+
+    const photo = makePhoto(makeProduct().id);
+
+    configure();
+
+    throws(() => servePhoto(request(photo.id), response()));
+  });
+});
