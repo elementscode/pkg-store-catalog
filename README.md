@@ -143,7 +143,7 @@ Imported from `@elements/store-catalog`.
 | `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. |
 | `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. |
 | `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
-| `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsState()`, `removeCollection(id)` | Reads and the removal of a collection. `removeCollection` deletes the collection and its list of products, keeps the products, and throws for an id no collection has. |
+| `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize): CollectionsState`, `removeCollection(id)` | Reads and the removal of a collection. `collectionsPage` is one page of collections with `members`, `total`, `page` and `pageSize`. `removeCollection` deletes the collection and its list of products, keeps the products, and throws for an id no collection has. |
 | `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
 | `reorderPhotos(productId, photoIds): Photo[]`, `setPhotoAlt(photoId, alt): Photo`, `setPhotoOptionValue(photoId, optionValueId \| null): Photo`, `removePhoto(photoId): void` | Changes to a product's photos. |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
@@ -213,7 +213,7 @@ Each page is a `load` function and a template with one attribute, `data`.
 | `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` | Search | `search` |
 | `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` | Products | `list` |
 | `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id` and `${path}/new` | `params.id`, a product id or `new` | | |
-| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | nothing | Collections | `folder` |
+| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | query `page` | Collections | `folder` |
 
 `min` and `max` are prices in whole currency units, such as `min=20`. The
 products page reads one page of 25 products and their count, and its search,
@@ -225,8 +225,10 @@ The search page with no products to show, before a search and when nothing
 matches, links to up to eight collections that hold a product
 (`SearchData.collections`).
 
-The collections page lists every collection, because a store has few of
-them, and offers up to 2000 products to add to one. Deleting a collection
+The collections page lists 50 collections a page, in the merchant's order,
+with the page in the address (`?page=`), and offers up to 2000 products to
+add to one. A save and a delete answer with the page being shown, as it is
+after the change. Deleting a collection
 asks first in a dialog that names it and says how many products it holds.
 
 In the product editor each section has its own save, and a save of one

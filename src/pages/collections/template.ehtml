@@ -18,6 +18,7 @@ import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
 import { Collection, ProductStatus, collectionUrl, statusName } from "../../models";
+import type { CollectionsState } from "../../collections";
 import { deleteCollection, editCollection } from "../../rpc";
 
 interface Choice {
@@ -25,10 +26,23 @@ interface Choice {
   label: string;
 }
 
-/** The collections on the page, and the ids of each one's products in order. */
+/**
+ * The page of collections shown, the ids of each one's products in order,
+ * how many collections there are in all, and which page this is.
+ */
 interface Shown {
   collections: Collection[];
   members: Record<string, string[]>;
+  total: number;
+  page: number;
+}
+
+/* Shows the page of collections a save or a delete answered with. */
+function showState(shown: Shown, state: CollectionsState): void {
+  shown.collections = state.collections;
+  shown.members = state.members;
+  shown.total = state.total;
+  shown.page = state.page;
 }
 
 /**
@@ -100,15 +114,6 @@ function noteClass(form: CollectionForm): string {
   }
 
   return "store-catalog-collections-note";
-}
-
-/* The whole list is on one page, so the footer counts every row. */
-function rangeText(from: number, to: number, total: number): string {
-  if (total === 1) {
-    return "1 collection";
-  }
-
-  return `${total} collections`;
 }
 
 function removalTitle(removal: Removal): string {
@@ -237,45 +242,33 @@ function textOrUndefined(text: string): string | undefined {
   return trimmed;
 }
 
-/* The collection a save wrote: the one with the form's id, or for a new
-   collection the one the page did not have before. */
-function savedCollection(
-  form: CollectionForm,
-  before: Collection[],
-  after: Collection[],
-): Collection | undefined {
-  if (form.id !== "") {
-    return after.find((each) => each.id === form.id);
-  }
-
-  return after.find((each) => !before.some((old) => old.id === each.id));
-}
-
-/* Saves the form, shows every collection as it is now, and keeps the saved
-   collection in the form. */
-function onSave(form: CollectionForm, shown: Shown, data: CollectionsData): void {
+/* Saves the form, shows the page of collections as it is now, and keeps the
+   saved collection in the form. The form's products are the ones saved, so
+   they stay as they are, also when the collection is on another page. */
+function onSave(form: CollectionForm, shown: Shown): void {
   form.note = "";
   form.failed = false;
   form.saving = true;
 
   try {
-    const state = editCollection({
-      id: textOrUndefined(form.id),
-      title: form.title,
-      handle: textOrUndefined(form.handle),
-      description: form.description,
-      productIds: form.members.map((member) => member.id),
-    });
+    const result = editCollection(
+      {
+        id: textOrUndefined(form.id),
+        title: form.title,
+        handle: textOrUndefined(form.handle),
+        description: form.description,
+        productIds: form.members.map((member) => member.id),
+      },
+      shown.page,
+    );
 
-    const saved = savedCollection(form, shown.collections, state.collections);
+    showState(shown, result.state);
 
-    shown.collections = state.collections;
-    shown.members = state.members;
-
-    if (saved) {
-      show(form, saved, shown, data);
-    }
-
+    form.id = result.saved.id;
+    form.title = result.saved.title;
+    form.handle = result.saved.handle;
+    form.description = result.saved.description;
+    form.adding = "";
     form.note = "Saved.";
   } catch (e) {
     form.note = (e as Error).message;
@@ -307,10 +300,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
   removal.error = "";
 
   try {
-    const state = deleteCollection(collection.id);
-
-    shown.collections = state.collections;
-    shown.members = state.members;
+    showState(shown, deleteCollection(collection.id, shown.page));
 
     if (form.id === collection.id) {
       onNew(form);
@@ -335,6 +325,8 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
   private shown: Shown = {
     collections: data.state.collections,
     members: data.state.members,
+    total: data.state.total,
+    page: data.state.page,
   },
   private form: CollectionForm = blankForm(),
   private removal: Removal = { open: false, collection: null, busy: false, error: "" },
@@ -355,9 +347,10 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
 
     <div class="store-catalog-collections-columns">
       <TableFrame
-        total={shown.collections.length}
-        pageSize={Math.max(shown.collections.length, 1)}
-        rangeText={rangeText}
+        page={shown.page}
+        pageSize={data.state.pageSize}
+        total={shown.total}
+        href={(page: number) => `${data.collectionsPath}?page=${page}`}
         emptyTitle="No collections yet"
         emptyDescription="Add one with the form, then pick its products."
       >
@@ -413,7 +406,7 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
 
       <Card>
         <CardContent>
-          <form onsubmit={() => onSave(form, shown, data)}>
+          <form onsubmit={() => onSave(form, shown)}>
             <FormSection title={formTitle(form)} description={formDescription(form)}>
               <Field label="Title">
                 <Input name="title" value={form.title} placeholder="Cookware" />

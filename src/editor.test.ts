@@ -1,8 +1,15 @@
 import { ValidationError, test, assert, equal, throws } from "@elements/app";
-import { collectionProductIds, listCollections, saveCollection, setCollectionProducts } from "./collections";
+import {
+  COLLECTIONS_PAGE_SIZE,
+  collectionProductIds,
+  collectionsPage,
+  listCollections,
+  saveCollection,
+  setCollectionProducts,
+} from "./collections";
 import { OptionInput } from "./models";
 import { countProducts, doomedVariants, findProduct, listOptions, listVariants, setOptions } from "./products";
-import { deleteCollection, editOptions } from "./rpc";
+import { deleteCollection, editCollection, editOptions } from "./rpc";
 import { NO_ID, SIZE_AND_COLOR, allowAll, makePot, makeProduct, unique } from "./test-catalog";
 
 /* The pot's options with the 5.5 qt size taken away. */
@@ -158,15 +165,50 @@ test("the product editor's saves", () => {
 
     const collections = listCollections().length;
     const products = countProducts();
-    const state = deleteCollection(gone.id);
 
-    equal(state.collections.length, collections - 1);
+    // The two collections are the newest, so they are on the last page.
+    const last = Math.ceil(collections / COLLECTIONS_PAGE_SIZE);
+    const state = deleteCollection(gone.id, last);
+
+    equal(state.total, collections - 1);
     equal(state.collections.some((each) => each.id === gone.id), false);
     equal(state.members[gone.id], undefined);
-    equal(state.members[kept.id], [pot.id]);
+    equal(collectionProductIds(kept.id), [pot.id]);
     equal(collectionProductIds(gone.id), []);
     equal(countProducts(), products, "no product was deleted");
     equal(findProduct(pan.id).id, pan.id);
+  });
+
+  test("the collections are read a page at a time, in an order no two share", () => {
+    allowAll();
+
+    const made = [1, 2, 3].map(() => saveCollection({ title: `Shelf ${unique()}` }));
+    const pot = makeProduct(`Pot ${unique()}`);
+
+    setCollectionProducts(made[2].id, [pot.id]);
+
+    const total = listCollections().length;
+    const everyId: string[] = [];
+
+    for (let page = 1; page <= Math.ceil(total / 2); page += 1) {
+      const state = collectionsPage(page, 2);
+
+      equal(state.total, total);
+      equal(state.page, page);
+      assert(state.collections.length <= 2, "a page holds at most its size");
+      equal(Object.keys(state.members).sort(), state.collections.map((each) => each.id).sort());
+      everyId.push(...state.collections.map((each) => each.id));
+    }
+
+    const past = collectionsPage(total + 5, 2);
+    const saved = editCollection({ id: made[2].id, productIds: [pot.id] }, past.page);
+
+    equal(everyId, listCollections().map((each) => each.id), "every collection is on one page, in order");
+    equal(past.page, Math.ceil(total / 2), "a page past the last one is the last page");
+    equal(saved.saved.id, made[2].id);
+    equal(saved.saved.productCount, 1);
+    equal(saved.state.total, total, "the save answers with the editor's page of collections");
+    equal(saved.state.pageSize, COLLECTIONS_PAGE_SIZE);
   });
 
   test("deleting a collection that does not exist is an error and changes nothing", () => {

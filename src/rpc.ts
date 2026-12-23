@@ -2,8 +2,10 @@ import { File, ValidationError, db } from "@elements/app";
 import { authorize } from "./configure";
 import { productCards } from "./cards";
 import {
+  COLLECTIONS_PAGE_SIZE,
   CollectionsState,
-  collectionsState,
+  collectionsPage,
+  findCollection,
   removeCollection,
   saveCollection,
   setCollectionProducts,
@@ -11,6 +13,7 @@ import {
 import {
   CardFilter,
   CardPage,
+  Collection,
   CollectionInput,
   OptionInput,
   OptionsSave,
@@ -52,6 +55,12 @@ export interface PhotoEdit {
 /** A collection as its editor saves it: its fields and its products in order. */
 export interface CollectionEdit extends CollectionInput {
   productIds: string[];
+}
+
+/** What a save of a collection answers: the collection, and the editor's page of collections. */
+export interface CollectionSaved {
+  saved: Collection;
+  state: CollectionsState;
 }
 
 /**
@@ -178,12 +187,13 @@ export function deletePhoto(photoId: string): void {
 }
 
 /**
- * Saves a collection with its products in order, and returns every
- * collection.
+ * Saves a collection with its products in order. It returns the collection
+ * as saved, and the page of collections the editor is showing, as it is
+ * now.
  *
  * @rpc
  */
-export function editCollection(edit: CollectionEdit): CollectionsState {
+export function editCollection(edit: CollectionEdit, page: number = 1): CollectionSaved {
   authorize(StoreCatalogAction.ManageCollections);
 
   return db.tx(() => {
@@ -192,20 +202,23 @@ export function editCollection(edit: CollectionEdit): CollectionsState {
 
     setCollectionProducts(saved.id, productIds);
 
-    return collectionsState();
+    return {
+      saved: findCollection(saved.id),
+      state: collectionsPage(page, COLLECTIONS_PAGE_SIZE),
+    };
   });
 }
 
 /**
- * Deletes a collection and returns the collections that are left. The
- * products it held stay.
+ * Deletes a collection and returns the page of collections the editor is
+ * showing, as it is now. The products it held stay.
  *
  * @rpc
  */
-export function deleteCollection(id: string): CollectionsState {
+export function deleteCollection(id: string, page: number = 1): CollectionsState {
   authorize(StoreCatalogAction.ManageCollections);
 
   removeCollection(id);
 
-  return collectionsState();
+  return collectionsPage(page, COLLECTIONS_PAGE_SIZE);
 }

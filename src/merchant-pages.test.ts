@@ -226,7 +226,9 @@ test("merchant pages", () => {
 
     setCollectionProducts(collection.id, [second.id, first.id]);
 
-    const data = collectionsLoad(request({}), RESPONSE);
+    // The newest collection is on the last page, and a page past the last
+    // one is the last page.
+    const data = collectionsLoad(request({}, { page: "100000" }), RESPONSE);
     const page = new Collections({ data }).toHtml();
     const listed = data.state.collections.find((each) => each.id === collection.id);
 

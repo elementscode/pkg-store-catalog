@@ -21,7 +21,7 @@ export {
 export {
   CollectionsState,
   collectionProductIds,
-  collectionsState,
+  collectionsPage,
   findCollection,
   findCollectionByHandle,
   firstCollectionOf,

@@ -213,19 +213,48 @@ export function setCollectionProducts(collectionId: string, productIds: string[]
   });
 }
 
-/** Every collection, and the ids of each one's products in order, by collection id. */
+/** How many collections one page of the merchant's list shows. */
+export const COLLECTIONS_PAGE_SIZE = 50;
+
+/**
+ * One page of the collections, in the merchant's order, and the ids of each
+ * one's products in order, by collection id. total is how many collections
+ * there are on every page together, and page is counted from 1.
+ */
 export interface CollectionsState {
   collections: Collection[];
   members: Record<string, string[]>;
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 /**
- * Every collection with the ids of its products, in two queries.
+ * One page of the collections with the ids of their products, in three
+ * queries. A page past the last one is the last page.
  *
  * @server
  */
-export function collectionsState(): CollectionsState {
-  const collections = listCollections();
+export function collectionsPage(page: number, pageSize: number): CollectionsState {
+  const counted = db.query<{ total: number }>`
+    select count(*)::integer as total
+    from storeCatalog.collections
+  `.firstOrThrow();
+
+  const last = Math.max(1, Math.ceil(counted.total / pageSize));
+  const shown = Math.min(Math.max(1, page), last);
+
+  const collections = db.query<Collection>`
+    select ${collectionColumns()}
+    from storeCatalog.collections c
+    order by
+      c.position,
+      c.title,
+      c.id
+    limit ${pageSize}
+    offset ${(shown - 1) * pageSize}
+  `.all();
+
   const members: Record<string, string[]> = {};
 
   const rows = db.query<{ collectionId: string; productId: string }>`
@@ -233,6 +262,7 @@ export function collectionsState(): CollectionsState {
       collectionId,
       productId
     from storeCatalog.collectionProducts
+    where collectionId = any(${collections.map((each) => each.id)}::uuid[])
     order by
       collectionId,
       position,
@@ -247,5 +277,5 @@ export function collectionsState(): CollectionsState {
     members[row.collectionId]?.push(row.productId);
   }
 
-  return { collections, members };
+  return { collections, members, total: counted.total, page: shown, pageSize };
 }
