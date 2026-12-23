@@ -9,10 +9,245 @@ It imports only `@elements/app` and `@elements/ui`. It reads stock through the
 `availability` hook and announces a pressed add button with the event
 `store-catalog:add`, so an app connects it to an inventory and a cart package.
 
+## Integration
+
+Each example below is copied from the store reference app, which builds with
+this package. Names that start with `#app/` are that app's own files.
+
+### Install
+
+```bash Terminal
+elements install @elements/store-catalog
+```
+
+The build applies the package's migration, which creates the `storeCatalog`
+schema.
+
+### Config
+
+```jsoc config.jsoc
+storeCatalog: {
+  path: "/b/products",
+  collectionsPath: "/b/collections",
+  shopPath: "",
+  photoPath: "/photos",
+  currency: "USD",
+},
+```
+
+No key is a secret and each has a default, listed under Configuration, so the
+same block serves development and production. `path` and `collectionsPath`
+are where the app routes the merchant's pages, `shopPath` is where it routes
+the store's pages (`""` for the root of the site) and `photoPath` is where it
+mounts the photo router.
+
+### Setup
+
+```ts setup/packages.ts
+import config from "#config";
+import * as storeCatalog from "@elements/store-catalog";
+import * as storeInventory from "@elements/store-inventory";
+import { authorizeCatalog } from "#app/shared/store-guard";
+
+// The catalog shows what can be bought, and asks inventory how many.
+storeCatalog.configure(config.storeCatalog, {
+  authorize: authorizeCatalog,
+  availability: (variantIds) => storeInventory.available(variantIds),
+});
+```
+
+The `authorize` hook returns `true` to allow an action. The store app keeps
+one row of roles for each action, so a new action is a type error until it
+has a row:
+
+```ts app/shared/store-guard.ts
+import * as auth from "@elements/auth";
+import { StoreCatalogAction } from "@elements/store-catalog/models";
+import { STAFF } from "./access";
+
+const ANYONE = "anyone";
+const SIGNED_IN = "signed in";
+
+type Rule = string[] | typeof ANYONE | typeof SIGNED_IN;
+
+const CATALOG: Record<StoreCatalogAction, Rule> = {
+  [StoreCatalogAction.Shop]: ANYONE,
+  [StoreCatalogAction.Read]: STAFF,
+  [StoreCatalogAction.ManageProducts]: STAFF,
+  [StoreCatalogAction.ManageCollections]: STAFF,
+};
+
+/* True when the current session passes a rule. It throws when it does not. */
+function passes(rule: Rule): boolean {
+  if (rule === ANYONE) {
+    return true;
+  }
+
+  if (rule === SIGNED_IN) {
+    auth.requireUser();
+
+    return true;
+  }
+
+  auth.requireRoles(rule);
+
+  return true;
+}
+
+/** @server */
+export function authorizeCatalog(action: StoreCatalogAction): boolean {
+  return passes(CATALOG[action]);
+}
+```
+
+`STAFF` is `["staff"]`, exported from the app's `app/shared/access.ts`.
+`auth.requireUser` and `auth.requireRoles` are functions of `@elements/auth`.
+They throw `AuthError` when nobody is signed in and `ForbiddenError` when a
+role is missing.
+
+### Routes
+
+The store's pages are at the root of the site and the merchant's pages are
+under `/b`. The photo router is mounted at the `photoPath` option.
+
+```ts index.ts
+import { router as catalogRouter } from "@elements/store-catalog/router";
+import collection from "#app/pages/shop/collection";
+import product from "#app/pages/shop/product";
+import search from "#app/pages/shop/search";
+import products from "#app/pages/b/products";
+import productEditor from "#app/pages/b/product-editor";
+import collections from "#app/pages/b/collections";
+
+app.route("/collections/:handle", collection);
+app.route("/products/:handle", product);
+app.route("/search", search);
+app.route("/photos/*", catalogRouter);
+app.route("/b/products", products);
+app.route("/b/products/:id", productEditor);
+app.route("/b/collections", collections);
+```
+
+`/b/products/new` opens the editor for a new product through the
+`/b/products/:id` route.
+
+Each route is a wrapper page of two files. The wrapper calls the package's
+`load` and puts the package's template in the app's layout:
+
+```ts app/pages/b/products/index.ts
+import { Request, Response } from "@elements/app";
+import load from "@elements/store-catalog/pages/products";
+import { shellFor } from "#app/shared/shell";
+import html from "./template";
+
+export default function route(req: Request, res: Response) {
+  return new html({
+    shell: shellFor(req),
+    // The heading is the page's name in the sidebar.
+    data: { ...load(req, res), title: "Products" },
+  });
+}
+```
+
+```ehtml app/pages/b/products/template.ehtml
+import "./style.css";
+import favicon from "#app/shared/assets/favicons/favicon.svg";
+import type { ProductsData } from "@elements/store-catalog/pages/products";
+import { Products } from "@elements/store-catalog/pages/products/template";
+import { Shell } from "#app/shared/site";
+import { SiteLayout } from "#app/shared/templates/site-layout";
+
+<html lang="en" class="page-b-products" (
+  shell: Shell = { sidebarOpen: true, userName: "", owner: false },
+  data: ProductsData,
+)>
+  <head>
+    <title>{data.title} | Store</title>
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body>
+    <SiteLayout {shell} active="products">
+      <Products {data} />
+    </SiteLayout>
+  </body>
+</html>
+```
+
+The other five wrappers have the same two files with the folder, tag and
+data type of their row in the Pages table.
+
+### Menu
+
+The menu is the `AREAS` list of the app's
+`app/shared/templates/site-layout/index.ehtml`. The catalog's two entries:
+
+```ts app/shared/templates/site-layout/index.ehtml
+{ page: "products", label: "Products", href: "/b/products", icon: "square" },
+{ page: "collections", label: "Collections", href: "/b/collections", icon: "folder" },
+```
+
+The product editor has no entry: the products page links to it. The store's
+pages have no sidebar entry either. The header of the store app's public
+layout links to each collection (`/collections/cast-iron`) and to `/search`
+with the `search` icon.
+
+### Connections
+
+**`@elements/store-inventory`, through the `availability` hook.** The call
+above passes `storeInventory.available`, so a product page shows a sold out
+variant as sold out. With no hook every variant is in stock.
+
+**`@elements/store-cart`, through the add button's event.** The product
+page's add button dispatches `store-catalog:add`. The store app's product
+wrapper hears the event and sends its detail on to the cart, whose drawer
+adds the line:
+
+```ehtml app/pages/shop/product/template.ehtml
+import "./style.css";
+import favicon from "#app/shared/assets/favicons/favicon.svg";
+import type { AddDetail } from "@elements/store-catalog/models";
+import type { ProductData } from "@elements/store-catalog/pages/product";
+import { Product } from "@elements/store-catalog/pages/product/template";
+import { EMPTY_FRAME, StoreFrame } from "#app/shared/frame";
+import { PublicLayout } from "#app/shared/templates/public-layout";
+
+function onAdd(event: CustomEvent<AddDetail>): void {
+  window.dispatchEvent(new CustomEvent("store-cart:add", { detail: event.detail }));
+}
+
+<html lang="en" class="page-shop-product" (
+  frame: StoreFrame = EMPTY_FRAME,
+  data: ProductData,
+)>
+  <head>
+    <title>{data.title} | Store</title>
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+  </head>
+  <body>
+    <PublicLayout {frame}>
+      <div class="page-shell shop-page" onstore-catalog:add={onAdd}>
+        <Product {data} />
+      </div>
+    </PublicLayout>
+  </body>
+</html>
+```
+
+`StoreFrame` holds the signed-in person and their cart, and `PublicLayout`
+is the store's header and footer with the cart drawer. Both are the app's
+own, and the README of `@elements/store-cart` shows them.
+
+**Other packages read the catalog through three functions.** An app's hooks
+call `variantsById(variantIds)` for the title, price and photo of a cart
+line or an inventory row, `findVariantIds(query)` for the inventory page's
+search, and `allVariants()` for the product of each line in the store
+metrics. The READMEs of `@elements/store-inventory`, `@elements/store-cart`
+and `@elements/metrics-store` show each hook.
+
 ## Tables
 
-All tables are in the Postgres schema `storeCatalog`. Money is whole cents in
-`bigint`.
+All tables are in the Postgres schema `storeCatalog`. Money is an integer
+count of cents in `bigint`.
 
 | Table | Columns |
 |---|---|
@@ -51,28 +286,11 @@ bytes. `hash` is the SHA-256 of the bytes.
 `CardSort` (`featured`, `newest`, `priceAsc`, `priceDesc`) and `ValueStock`
 (`inStock`, `low`, `soldOut`) are TypeScript enums with no column.
 
-## Configure
+## Configuration
 
-Call `configure` in the app's `setup/packages.ts`.
-
-```ts
-import { session } from "@elements/app";
-import * as storeCatalog from "@elements/store-catalog";
-import { StoreCatalogAction } from "@elements/store-catalog/models";
-import config from "#config";
-
-storeCatalog.configure(config.storeCatalog, {
-  authorize: (action) => {
-    if (action === StoreCatalogAction.Shop) {
-      return true;
-    }
-
-    return session.isLoggedIn() && isMerchant(session.userId());
-  },
-
-  availability: (variantIds) => inventory.available(variantIds),
-});
-```
+`configure(opts?: StoreCatalogOptions, hooks?: StoreCatalogHooks): void` is
+called in the app's `setup/packages.ts`. "Integration" above shows the
+call.
 
 Options, each a plain value:
 
@@ -85,7 +303,7 @@ Options, each a plain value:
 | `currency` | `string` | `"USD"` | The currency every price is written in. |
 | `lowStockAt` | `number` | `5` | A variant with this many or fewer left is shown as low in stock. |
 
-Hooks:
+## Hooks
 
 | Hook | Type | Meaning |
 |---|---|---|
@@ -99,7 +317,7 @@ function has the `@redirect to=authorizeAsync` build tag, so the build calls
 the answer is exactly `true`. The `availability` hook is awaited the same
 way, in `availabilityOfAsync`.
 
-## Actions
+## Permissions
 
 Every page's `load`, every `@rpc` function and the photo route call
 `authorize` first with one member of `StoreCatalogAction`.
@@ -124,7 +342,7 @@ The server functions below call no hook. They carry the `@server` build tag,
 so browser code cannot call them, and an app or a seed program calls them
 directly.
 
-## Server Functions
+## Exports
 
 Imported from `@elements/store-catalog`.
 
@@ -178,7 +396,7 @@ shown. `coherentFacets` in `src/facets.ts` decides:
   without swatches, every one of them has this one, and its values are on
   one scale: numbers of
   one unit (`3.5 qt`, `5.5 qt`), letter sizes (`S`, `M`, `XL`), or words.
-  Quarts beside inches, or `S` beside `10 in`, make no facet.
+  Quarts and inches in one option, or `S` and `10 in`, make no facet.
 - Values are in the order of their scale: by amount, `S` before `M` before
   `L`, and words in the merchant's order.
 - A facet with one value is left out.
@@ -187,15 +405,10 @@ shown. `coherentFacets` in `src/facets.ts` decides:
 functions `formatMoney`, `priceRange`, `slugify`, `photoUrl`, `productUrl`,
 `collectionUrl` and `statusName`.
 
-## Photo Route
+## Photos
 
-```ts
-import { router as catalogRouter } from "@elements/store-catalog/router";
-
-app.route("/photos/*", catalogRouter);
-```
-
-The router has one route, `GET /:id`. Mount it at `${photoPath}/*`. The
+`@elements/store-catalog/router` exports `router`, which has one route,
+`GET /:id`. Mount it at `${photoPath}/*`, as "Integration" shows. The
 route sends the stored bytes with `Content-Type`, `Content-Length`,
 `Cache-Control: public, max-age=31536000, immutable` and an `ETag` made from
 the hash. It answers `304` to a matching `If-None-Match` without reading the
@@ -206,16 +419,18 @@ the file from running. The package resizes no image.
 
 Each page is a `load` function and a template with one attribute, `data`.
 
-| Folder | Tag | Data type | Route | `load` reads | Menu label | Icon |
-|---|---|---|---|---|---|---|
-| `collection` | `<Collection>` | `CollectionData` | `${shopPath}/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` | | |
-| `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle` | | |
-| `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` | Search | `search` |
-| `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` | Products | `list` |
-| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id` and `${path}/new` | `params.id`, a product id or `new` | | |
-| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | query `page` | Collections | `folder` |
+| Folder | Tag | Data type | Route | `load` reads |
+|---|---|---|---|---|
+| `collection` | `<Collection>` | `CollectionData` | `${shopPath}/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
+| `product` | `<Product>` | `ProductData` | `${shopPath}/products/:handle` | `params.handle` |
+| `search` | `<Search>` | `SearchData` | `${shopPath}/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
+| `products` | `<Products>` | `ProductsData` | `${path}` | query `q`, `status`, `page` |
+| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `${path}/:id`, where `:id` is a product id or `new` | `params.id` |
+| `collections` | `<Collections>` | `CollectionsData` | `${collectionsPath}` | query `page` |
 
-`min` and `max` are prices in whole currency units, such as `min=20`. The
+The menu entries and a wrapper page are under "Integration".
+
+`min` and `max` are prices in units of the currency with no cents, such as `min=20`. The
 products page reads one page of 25 products and their count, and its search,
 status and page are in the address. It links to `collectionsPath`. An app
 that leaves that option out routes the collections page at
@@ -235,41 +450,7 @@ In the product editor each section has its own save, and a save of one
 section keeps what is typed in the others. "Save options" also saves the
 edited rows of the variants grid. Deleting a photo asks first.
 
-```ts
-// app/pages/shop/product/index.ts
-import { Request, Response } from "@elements/app";
-import load from "@elements/store-catalog/pages/product";
-import html from "./template";
-
-export default function route(req: Request, res: Response) {
-  return new html({ data: load(req, res) });
-}
-```
-
-```ehtml
-// app/pages/shop/product/template.ehtml
-import type { ProductData } from "@elements/store-catalog/pages/product";
-import { Product } from "@elements/store-catalog/pages/product/template";
-import type { AddDetail } from "@elements/store-catalog/models";
-import { addToCart } from "#app/shared/cart";
-
-function onAdd(event: CustomEvent<AddDetail>): void {
-  event.detail.waitUntil(addToCart(event.detail.variantId, event.detail.quantity));
-}
-
-<html lang="en" (data: ProductData)>
-  <head>
-    <title>{data.title}</title>
-  </head>
-  <body>
-    <main class="page-shell is-wide" onstore-catalog:add={onAdd}>
-      <Product {data} />
-    </main>
-  </body>
-</html>
-```
-
-### The Add Button
+## Events
 
 The add button of `<Product>` dispatches a `CustomEvent` named
 `store-catalog:add` from the button. The event bubbles, so an app listens on
