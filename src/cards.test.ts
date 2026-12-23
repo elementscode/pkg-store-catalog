@@ -218,6 +218,7 @@ test("cards", () => {
   });
 
   test("the facets are the option values and the price range before the panel's own filters", () => {
+    // Which options make a facet is tested in facets.test.ts.
     allowAll();
 
     const shop = makeShop();

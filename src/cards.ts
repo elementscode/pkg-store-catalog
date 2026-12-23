@@ -1,5 +1,6 @@
 import { Sql, db, sql } from "@elements/app";
 import { storeCatalogOptions } from "./configure";
+import { COLOR_FACET, FacetCoverage, FacetRow, coherentFacets } from "./facets";
 import {
   CARD_SORTS,
   CardFacets,
@@ -7,7 +8,6 @@ import {
   CardPage,
   CardPhoto,
   CardSort,
-  FacetOption,
   ProductCard,
   ProductStatus,
   Swatch,
@@ -61,6 +61,25 @@ function baseConditions(filter: CardFilter): Sql {
   return sql.join(conditions, sql` and `);
 }
 
+/* Whether the option `o` draws its values as color swatches. */
+const COLOR_LIKE = sql`exists (
+  select 1
+  from storeCatalog.optionValues colored
+  where
+    colored.optionId = o.id
+    and colored.swatch is not null
+)`;
+
+/* The options a ticked facet names. The Color facet holds every color-like
+   option, whatever its product calls it. */
+function optionNamed(name: string): Sql {
+  if (name === COLOR_FACET) {
+    return sql`(o.name = ${name} or ${COLOR_LIKE})`;
+  }
+
+  return sql`o.name = ${name}`;
+}
+
 /* The filters of the panel: the product has one variant with a ticked value
    of every filtered option and a price in the range. */
 function panelCondition(filter: CardFilter): Sql {
@@ -83,7 +102,7 @@ function panelCondition(filter: CardFilter): Sql {
         join storeCatalog.options o on o.id = ov.optionId
         where
           vov.variantId = v.id
-          and o.name = ${name}
+          and ${optionNamed(name)}
           and ov.value = any(${values}::text[])
       )`);
     }
@@ -270,49 +289,66 @@ function cardSwatches(productIds: string[]): Map<string, Swatch[]> {
   return byProduct;
 }
 
-interface FacetRow {
-  name: string;
-  value: string;
-  swatch: string | null;
-  count: number;
+/* The options of the products before the panel's own filters, each with
+   whether it is color-like. */
+function facetOptions(filter: CardFilter): Sql {
+  return sql`
+    select
+      o.id,
+      o.name,
+      o.productId,
+      o.position,
+      ${COLOR_LIKE} as colorLike
+    from storeCatalog.options o
+    join storeCatalog.products p on p.id = o.productId
+    where ${baseConditions(filter)}
+  `;
 }
 
-/* What the filter panel offers: every option value of the products before
-   the panel's own filters, with how many products have it, and their
-   lowest and highest price. */
+/* What the filter panel offers: the option values of the products before
+   the panel's own filters that read as one list, with how many products
+   have each, and the lowest and highest price. coherentFacets decides
+   which options make a facet. */
 function facetsOf(filter: CardFilter): CardFacets {
-  const options: FacetOption[] = [];
-
   const rows = db.query<FacetRow>`
+    with opt as (${facetOptions(filter)})
     select
-      o.name,
+      opt.name,
+      opt.colorLike,
       ov.value,
       max(ov.swatch) as swatch,
-      count(distinct p.id) as count
-    from storeCatalog.products p
-    join storeCatalog.options o on o.productId = p.id
-    join storeCatalog.optionValues ov on ov.optionId = o.id
-    where ${baseConditions(filter)}
+      count(distinct opt.productId)::integer as count,
+      min(ov.position) as position
+    from opt
+    join storeCatalog.optionValues ov on ov.optionId = opt.id
     group by
-      o.name,
+      opt.name,
+      opt.colorLike,
       ov.value
     order by
-      avg(o.position),
-      o.name,
-      min(ov.position),
+      opt.name,
       ov.value
   `.all();
 
-  for (const row of rows) {
-    let option = options.find((each) => each.name === row.name);
+  const coverage = db.query<FacetCoverage & { sized: number }>`
+    with opt as (${facetOptions(filter)})
+    select
+      opt.name,
+      count(distinct opt.productId)::integer as products,
+      (
+        select count(distinct each.productId)::integer
+        from opt each
+        where not each.colorLike
+      ) as sized
+    from opt
+    where not opt.colorLike
+    group by opt.name
+    order by
+      avg(opt.position),
+      opt.name
+  `.all();
 
-    if (!option) {
-      option = { name: row.name, values: [] };
-      options.push(option);
-    }
-
-    option.values.push({ value: row.value, swatch: row.swatch, count: row.count });
-  }
+  const options = coherentFacets(rows, coverage, coverage.at(0)?.sized ?? 0);
 
   const range = db.query<{ minPriceCents: number; maxPriceCents: number }>`
     select
