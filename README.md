@@ -139,8 +139,8 @@ new variant is sold out until the app receives stock for it.
 
 **`@elements/store-cart`:** the product page's add button dispatches
 `store-catalog:add`, described under Events. The README of
-`@elements/store-cart` has the `product` wrapper that sends the event to the
-cart. With no listener the button adds nothing.
+`@elements/store-cart` has the `product` page of the app that shows this page
+and sends the event to the cart. With no listener the button adds nothing.
 
 **Other packages** read the catalog with `variantsById(variantIds)` for the
 title, price and photo of a cart line or an inventory row,
