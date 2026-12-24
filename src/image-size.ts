@@ -53,11 +53,68 @@ export function sniffPhotoType(data: Uint8Array): PhotoType | null {
     return PhotoType.Webp;
   }
 
-  if (/^\uFEFF?\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(head(data))) {
+  if (startsAsSvg(head(data))) {
     return PhotoType.Svg;
   }
 
   return null;
+}
+
+function isSpace(code: number): boolean {
+  return code === 0x20 || (code >= 0x09 && code <= 0x0d);
+}
+
+/* The place of the first character at or after `at` that is not a space. */
+function afterSpace(text: string, at: number): number {
+  let next = at;
+
+  while (next < text.length && isSpace(text.charCodeAt(next))) {
+    next += 1;
+  }
+
+  return next;
+}
+
+/* Whether the text has the word at a place, whatever its case. */
+function hasAt(text: string, at: number, word: string): boolean {
+  return text.slice(at, at + word.length).toLowerCase() === word;
+}
+
+/* The place after the next `end` at or after `at`, and the spaces that
+   follow it, or -1 when the text has no `end` there. */
+function afterNext(text: string, at: number, end: string): number {
+  const found = text.indexOf(end, at);
+
+  return found === -1 ? -1 : afterSpace(text, found + end.length);
+}
+
+/*
+ * Whether a file's first characters are those of an SVG: an optional byte
+ * order mark, an optional <?xml ...> line, any comments, an optional
+ * <!DOCTYPE ...>, then the <svg tag. The text is read once from its start
+ * to the tag and no character is read twice, so a file of many comments
+ * takes no longer than its length.
+ */
+function startsAsSvg(text: string): boolean {
+  let at = afterSpace(text, text.charCodeAt(0) === 0xfeff ? 1 : 0);
+
+  if (hasAt(text, at, "<?xml")) {
+    at = afterNext(text, at, ">");
+  }
+
+  while (at !== -1 && hasAt(text, at, "<!--")) {
+    at = afterNext(text, at + 4, "-->");
+  }
+
+  if (at !== -1 && hasAt(text, at, "<!doctype")) {
+    at = afterNext(text, at, ">");
+  }
+
+  if (at === -1 || !hasAt(text, at, "<svg")) {
+    return false;
+  }
+
+  return text[at + 4] === ">" || isSpace(text.charCodeAt(at + 4));
 }
 
 function pngSize(data: Uint8Array): ImageSize | null {

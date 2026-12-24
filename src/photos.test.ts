@@ -93,6 +93,34 @@ test("photos", () => {
     equal(sniffPhotoType(Buffer.from("<html><body>hello</body></html>")), null);
   });
 
+  test("an SVG is known by its first characters, in any case and after an xml line, comments and a doctype", () => {
+    const whole = `\uFEFF \n<?XML version="1.0"?>\n<!-- a --><!---->\n<!-- <svg> -->\n<!DocType svg>\n<SVG width="1" height="1"/>`;
+
+    equal(sniffPhotoType(Buffer.from(whole)), PhotoType.Svg);
+    equal(sniffPhotoType(Buffer.from("<svg>")), PhotoType.Svg);
+    equal(sniffPhotoType(Buffer.from("<svg\n/>")), PhotoType.Svg);
+    equal(sniffPhotoType(Buffer.from("<svgs>")), null);
+    equal(sniffPhotoType(Buffer.from("<svg")), null);
+    equal(sniffPhotoType(Buffer.from("<!-- <svg> ")), null);
+    equal(sniffPhotoType(Buffer.from("<!-- a --> text <svg>")), null);
+    equal(sniffPhotoType(Buffer.from("<?xml <svg>")), null);
+    equal(sniffPhotoType(Buffer.from("<!doctype html><html><svg></svg></html>")), null);
+    equal(sniffPhotoType(Buffer.from("")), null);
+  });
+
+  test("a file of 200,000 characters of comments is read in the time its length takes", () => {
+    const comments = "<!---->".repeat(30000);
+    const started = Date.now();
+
+    equal(sniffPhotoType(Buffer.from(`${comments}x`)), null);
+    equal(sniffPhotoType(Buffer.from(`${"<!---->".repeat(1000)}<svg>`)), PhotoType.Svg);
+    equal(sniffPhotoType(Buffer.from("<!--".repeat(50000))), null);
+    equal(sniffPhotoType(Buffer.from(`<svg ${" width='1".repeat(22000)}`)), PhotoType.Svg);
+    equal(imageSize(PhotoType.Svg, Buffer.from(`<svg ${" width='1".repeat(22000)}`)), null);
+    equal(imageSize(PhotoType.Svg, Buffer.from(`<svg ${" viewBox='1".repeat(18000)}`)), null);
+    assert(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  });
+
   test("addPhoto stores the file as it is, reads its size and puts it after the others", () => {
     allowAll();
 
