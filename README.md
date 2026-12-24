@@ -1,18 +1,15 @@
 # @elements/store-catalog
 
-The products a store sells. The package adds products with options, variants,
-specs, photos and collections, a search over them, the store's collection,
-product and search pages, the merchant's pages that edit them, and a route
-that serves the photos.
+The products a store sells: products with options, variants, specs, photos
+and collections, a search over them, the store's product, collection and
+search pages, the merchant's pages that edit them, and a route that serves
+the photos.
 
-It imports only `@elements/app` and `@elements/ui`. It reads stock through the
-`availability` hook and announces a pressed add button with the event
-`store-catalog:add`, so an app connects it to an inventory and a cart package.
+The package needs no other package. With `@elements/store-inventory` a
+product page shows what is sold out, and with `@elements/store-cart` its add
+button fills a cart. Both connections are under Hooks below.
 
 ## Integration
-
-Each example below is copied from the store scaffold, which builds with
-this package. Names that start with `#app/` are that scaffold's own files.
 
 ### Install
 
@@ -20,280 +17,169 @@ this package. Names that start with `#app/` are that scaffold's own files.
 elements install @elements/store-catalog
 ```
 
-The build applies the package's migration, which creates the `storeCatalog`
-schema.
-
 ### Config Keys
 
-```jsoc config.jsoc
-storeCatalog: {
-  currency: "USD",
-  lowStockAt: 5,
-},
-```
-
-No key is a secret and each has a default, listed under Configuration, so the
-same block serves development and production. No key holds a path: the app's
-`index.ts` routes each page, and each wrapper page gives the package's
-template its links.
+No key has to be set. Each key has a working default, listed under
+Configuration.
 
 ### Setup
 
 ```ts setup/packages.ts
-import config from "#config";
 import * as storeCatalog from "@elements/store-catalog";
-import * as storeInventory from "@elements/store-inventory";
-import { authorizeCatalog } from "#app/shared/store-guard";
 
-// The catalog shows what can be bought, and asks inventory how many.
-storeCatalog.configure(config.storeCatalog, {
-  authorize: authorizeCatalog,
-  availability: (variantIds) => storeInventory.available(variantIds),
+storeCatalog.configure({}, {
+  authorize: () => true,
 });
 ```
 
-The `authorize` hook returns `true` to allow an action. The store scaffold keeps
-one row of roles for each action, so a new action is a type error until it
-has a row:
-
-```ts app/shared/store-guard.ts
-import * as auth from "@elements/auth";
-import { StoreCatalogAction } from "@elements/store-catalog/models";
-import { STAFF } from "./access";
-
-const ANYONE = "anyone";
-const SIGNED_IN = "signed in";
-
-type Rule = string[] | typeof ANYONE | typeof SIGNED_IN;
-
-const CATALOG: Record<StoreCatalogAction, Rule> = {
-  [StoreCatalogAction.Shop]: ANYONE,
-  [StoreCatalogAction.Read]: STAFF,
-  [StoreCatalogAction.ManageProducts]: STAFF,
-  [StoreCatalogAction.ManageCollections]: STAFF,
-};
-
-/* True when the current session passes a rule. It throws when it does not. */
-function passes(rule: Rule): boolean {
-  if (rule === ANYONE) {
-    return true;
-  }
-
-  if (rule === SIGNED_IN) {
-    auth.requireUser();
-
-    return true;
-  }
-
-  auth.requireRoles(rule);
-
-  return true;
-}
-
-/** @server */
-export function authorizeCatalog(action: StoreCatalogAction): boolean {
-  return passes(CATALOG[action]);
-}
-```
-
-`STAFF` is `["staff"]`, exported from the app's `app/shared/access.ts`.
-`auth.requireUser` and `auth.requireRoles` are functions of `@elements/auth`.
-They throw `AuthError` when nobody is signed in and `ForbiddenError` when a
-role is missing.
+`authorize` returns `true` to allow an action, and `() => true` allows every
+visitor. An app with sign-in keeps `StoreCatalogAction.Shop` open to
+signed-out shoppers and checks the merchant's actions:
+`(action) => action === StoreCatalogAction.Shop || session.isLoggedIn()`,
+with `session` of `@elements/app`.
 
 ### Routes
 
-The app's `index.ts` decides every path. The store scaffold routes the
-store's pages at the root of the site and the merchant's pages under `/b`,
-and mounts the photo router at `/photos/*`. The router's one route is
-relative, `/:id`, so a photo is at `/photos/<photo id>`.
+These two pages work by themselves, with the photo router: the merchant's
+`products` list and the `product-editor`.
 
 ```ts index.ts
 import { router as catalogRouter } from "@elements/store-catalog/router";
-import collection from "#app/pages/shop/collection";
-import product from "#app/pages/shop/product";
-import search from "#app/pages/shop/search";
-import products from "#app/pages/b/products";
-import productEditor from "#app/pages/b/product-editor";
-import collections from "#app/pages/b/collections";
+import products from "#app/pages/products";
+import productEditor from "#app/pages/product-editor";
 
-app.route("/collections/:handle", collection);
-app.route("/products/:handle", product);
-app.route("/search", search);
 app.route("/photos/*", catalogRouter);
 app.route("/b/products", products);
 app.route("/b/products/:id", productEditor);
-app.route("/b/collections", collections);
 ```
 
-`/b/products/new` opens the editor for a new product through the
-`/b/products/:id` route.
+`/b/products/new` opens the editor for a new product. Each page is a wrapper
+of two files:
 
-The app writes each address once, in a file of its own that a template can
-import, with the same paths as the routes above:
-
-```ts app/shared/links.ts
-/** The address of a photo, at the route the catalog's router is mounted at. */
-export function photo(id: string, version: string): string {
-  return `/photos/${id}?v=${version}`;
-}
-
-/** The store's page of a product. */
-export function product(handle: string): string {
-  return `/products/${handle}`;
-}
-
-/** The store's page of a collection. */
-export function collection(handle: string): string {
-  return `/collections/${handle}`;
-}
-
-/** The merchant's editor of a product. */
-export function editProduct(id: string): string {
-  return `/b/products/${id}`;
-}
-```
-
-The route reads the photo's id alone. `version` is the first 12 characters
-of the hash of the photo's bytes, so a changed photo has a new address and a
-browser keeps each address for a year.
-
-Each route is a wrapper page of two files. The wrapper calls the package's
-`load`, puts the package's template in the app's layout and gives the
-template its `links`:
-
-```ts app/pages/b/products/index.ts
+```ts app/pages/products/index.ts
 import { Request, Response } from "@elements/app";
 import load from "@elements/store-catalog/pages/products";
-import { shellFor } from "#app/shared/shell";
 import html from "./template";
 
 export default function route(req: Request, res: Response) {
-  return new html({
-    shell: shellFor(req),
-    // The heading is the page's name in the sidebar.
-    data: { ...load(req, res), title: "Products" },
-  });
+  return new html({ data: load(req, res) });
 }
 ```
 
-```ehtml app/pages/b/products/template.ehtml
-import "./style.css";
-import favicon from "#app/shared/assets/favicons/favicon.svg";
+```ehtml app/pages/products/template.ehtml
+import "#app/shared/styles/page.css";
 import type { ProductsData } from "@elements/store-catalog/pages/products";
 import { Products } from "@elements/store-catalog/pages/products/template";
-import { editProduct, photo } from "#app/shared/links";
-import { Shell } from "#app/shared/site";
-import { SiteLayout } from "#app/shared/templates/site-layout";
 
-<html lang="en" class="page-b-products" (
-  shell: Shell = { sidebarOpen: true, userName: "", owner: false },
-  data: ProductsData,
-)>
+<html lang="en" (data: ProductsData)>
   <head>
-    <title>{data.title} | Store</title>
-    <link rel="icon" type="image/svg+xml" href={favicon} />
+    <title>{data.title}</title>
   </head>
   <body>
-    <SiteLayout {shell} active="products">
-      <Products
-        {data}
-        links={{
-          product: editProduct,
-          newProduct: "/b/products/new",
-          collections: "/b/collections",
-          photo,
-        }}
-      />
-    </SiteLayout>
+    <Products
+      {data}
+      links={{
+        product: (id) => `/b/products/${id}`,
+        newProduct: "/b/products/new",
+        collections: null,
+        photo: (id, version) => `/photos/${id}?v=${version}`,
+      }}
+    />
   </body>
 </html>
 ```
 
-`links` is required, so a wrapper that leaves a link out does not compile.
-The other five wrappers have the same two files with the folder, tag, data
-type and links type of their row in the Pages table.
+```ts app/pages/product-editor/index.ts
+import { Request, Response } from "@elements/app";
+import load from "@elements/store-catalog/pages/product-editor";
+import html from "./template";
+
+export default function route(req: Request, res: Response) {
+  return new html({ data: load(req, res) });
+}
+```
+
+```ehtml app/pages/product-editor/template.ehtml
+import "#app/shared/styles/page.css";
+import type { ProductEditorData } from "@elements/store-catalog/pages/product-editor";
+import { ProductEditor } from "@elements/store-catalog/pages/product-editor/template";
+
+<html lang="en" (data: ProductEditorData)>
+  <head>
+    <title>{data.title}</title>
+  </head>
+  <body>
+    <ProductEditor
+      {data}
+      links={{
+        products: "/b/products",
+        product: (id) => `/b/products/${id}`,
+        storeProduct: null,
+        photo: (id, version) => `/photos/${id}?v=${version}`,
+      }}
+    />
+  </body>
+</html>
+```
+
+The other four pages have the same two files, and `product`, `collections`
+and `collection` each replace a `null` above. A new product is a draft, and the store's `product` page shows it once its
+status in the editor is Active.
+
+| Page | Route line | `links` | Replaces |
+|---|---|---|---|
+| `product` | `app.route("/products/:handle", product);` | `product`, `collection`, `photo` | `storeProduct: null` of `product-editor` |
+| `collections` | `app.route("/b/collections", collections);` | `products`, `storeCollection` | `collections: null` of `products` |
+| `collection` | `app.route("/collections/:handle", collection);` | `product`, `photo` | `collection: null` of `product` and `search`, `storeCollection: null` of `collections` |
+| `search` | `app.route("/search", search);` | `product`, `collection`, `photo` | no `null` |
 
 ### Menu
 
-The menu is the `AREAS` list of the app's
-`app/shared/templates/site-layout/index.ehtml`. The catalog's two entries:
+| Path | Label | Icon |
+|---|---|---|
+| `/b/products` | Products | `square` |
 
-```ts app/shared/templates/site-layout/index.ehtml
-{ page: "products", label: "Products", href: "/b/products", icon: "square" },
-{ page: "collections", label: "Collections", href: "/b/collections", icon: "folder" },
-```
-
-The product editor has no entry: the products page links to it. The store's
-pages have no sidebar entry either. The header of the store scaffold's public
-layout links to each collection (`/collections/cast-iron`) and to `/search`
-with the `search` icon.
+The products page links to the editor of each product.
 
 ### Hooks
 
-**`@elements/store-inventory`, through the `availability` hook.** The call
-above passes `storeInventory.available`, so a product page shows a sold out
-variant as sold out. With no hook every variant is in stock.
+**`@elements/store-inventory`, through `availability`.** Add this hook to
+the hooks of `storeCatalog.configure`, with
+`import * as storeInventory from "@elements/store-inventory";`, and a
+product page shows a sold out variant as sold out:
 
-**`@elements/store-cart`, through the add button's event.** The product
-page's add button dispatches `store-catalog:add`. The store scaffold's product
-wrapper hears the event and sends its detail on to the cart, whose drawer
-adds the line:
-
-```ehtml app/pages/shop/product/template.ehtml
-import "./style.css";
-import favicon from "#app/shared/assets/favicons/favicon.svg";
-import type { AddDetail } from "@elements/store-catalog/models";
-import type { ProductData } from "@elements/store-catalog/pages/product";
-import { Product } from "@elements/store-catalog/pages/product/template";
-import { EMPTY_FRAME, StoreFrame } from "#app/shared/frame";
-import { collection, photo, product } from "#app/shared/links";
-import { PublicLayout } from "#app/shared/templates/public-layout";
-
-function onAdd(event: CustomEvent<AddDetail>): void {
-  window.dispatchEvent(new CustomEvent("store-cart:add", { detail: event.detail }));
-}
-
-<html lang="en" class="page-shop-product" (
-  frame: StoreFrame = EMPTY_FRAME,
-  data: ProductData,
-)>
-  <head>
-    <title>{data.title} | Store</title>
-    <link rel="icon" type="image/svg+xml" href={favicon} />
-  </head>
-  <body>
-    <PublicLayout {frame}>
-      <div class="page-shell shop-page" onstore-catalog:add={onAdd}>
-        <Product {data} links={{ product, collection, photo }} />
-      </div>
-    </PublicLayout>
-  </body>
-</html>
+```ts setup/packages.ts
+  availability: (variantIds) => storeInventory.available(variantIds),
 ```
 
-`StoreFrame` holds the signed-in person and their cart, and `PublicLayout`
-is the store's header and footer with the cart drawer. Both are the app's
-own, and the README of `@elements/store-cart` shows them.
+With no inventory package, leave the hook out: every variant is in stock.
+With the hook, a new variant is sold out until the app receives stock for
+it, and the README of `@elements/store-inventory` has a program that
+receives stock.
+
+**`@elements/store-cart`, through the add button's event.** The product
+page's add button dispatches `store-catalog:add`, described under Events.
+The README of `@elements/store-cart` has the `product` wrapper that sends
+the event to the cart's drawer. With no cart package no code listens for the
+event, and the button adds nothing.
 
 **Other packages read the catalog through three functions.** An app's hooks
 call `variantsById(variantIds)` for the title, price and photo of a cart
-line or an inventory row (the hook builds the photo's address from
-`photoId` and `photoVersion` with the app's `photo` function, and the
-product's address from `handle`), `findVariantIds(query)` for the inventory page's
-search, and `allVariants()` for the product of each line in the store
-metrics. The READMEs of `@elements/store-inventory`, `@elements/store-cart`
-and `@elements/metrics-store` show each hook.
+line or an inventory row, `findVariantIds(query)` for the inventory page's
+search, and `allVariants()` for every variant.
+
+The store scaffold shows this package in a full app:
+`apps/store/setup/packages.ts` and `apps/store/app/pages/b/products`.
 
 ## Tables
 
-All tables are in the Postgres schema `storeCatalog`. Money is an integer
-count of cents in `bigint`.
+Schema `storeCatalog`, one migration. Money is an integer count of cents in
+`bigint`. Every id is a UUID.
 
 | Table | Columns |
 |---|---|
 | `products` | `title`, `handle` (unique), `description`, `vendor`, `productType`, `status`, `publishedAt`, `search` |
-| `options` | `productId`, `name`, `position` (0 to 2, unique per product, so a product has at most three) |
+| `options` | `productId`, `name`, `position` (0 to 2, unique in a product, so a product has at most three) |
 | `optionValues` | `optionId`, `value`, `swatch` (a color such as `#5f7a52`, or null), `position` |
 | `variants` | `productId`, `sku` (unique), `priceCents`, `compareAtCents` (null, or above the price), `weightGrams`, `position` |
 | `variantOptionValues` | `variantId`, `optionValueId` |
@@ -301,7 +187,7 @@ count of cents in `bigint`.
 | `collections` | `handle` (unique), `title`, `description`, `position` |
 | `collectionProducts` | `collectionId`, `productId`, `position` |
 | `photos` | `productId`, `variantId` (null), `optionValueId` (null), `contentType`, `width`, `height`, `alt`, `position` |
-| `photoData` | `photoId`, `data`, and `byteSize` and `hash`, which Postgres computes from `data` |
+| `photoData` | `photoId`, `data`, and `byteSize` and `hash` (SHA-256), which Postgres computes from `data` |
 
 The database enforces these rules:
 
@@ -310,12 +196,9 @@ The database enforces these rules:
 - A trigger on `photos` refuses a variant or an option value of another
   product.
 - An active product has a `publishedAt`.
-- Triggers keep `products.search`, a `tsvector` with a GIN index, from the
-  product's title, description, vendor and type, every SKU of its variants
-  and every one of its specs.
-
-A photo's bytes are in `photoData`, so a query that lists photos reads no
-bytes. `hash` is the SHA-256 of the bytes.
+- Triggers rebuild `products.search`, a `tsvector` with a GIN index, from
+  the product's title, description, vendor and type, the SKU of each of its
+  variants and each of its specs.
 
 ## Enums
 
@@ -329,11 +212,9 @@ bytes. `hash` is the SHA-256 of the bytes.
 
 ## Configuration
 
-`configure(opts?: StoreCatalogOptions, hooks?: StoreCatalogHooks): void` is
-called in the app's `setup/packages.ts`. "Integration" above shows the
-call.
-
-Options, each a plain value:
+`configure(opts?: StoreCatalogOptions, hooks?: StoreCatalogHooks): void`. An
+app that sets an option adds a `storeCatalog` section to its `config.jsoc`
+and passes `config.storeCatalog` as `opts`.
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -342,50 +223,32 @@ Options, each a plain value:
 
 ## Hooks
 
+Each hook may return a promise, and the package waits for it.
+
 | Hook | Type | Meaning |
 |---|---|---|
-| `authorize` | `(action: StoreCatalogAction) => boolean \| Promise<boolean>` | Allows an action only by returning `true`. With no hook, with any other return value and with a throw, the action is refused with `ForbiddenError`. A hook may throw `AuthError` to send a signed-out person to sign in. |
-| `availability` | `(variantIds: string[]) => Record<string, number> \| Promise<Record<string, number>>` | How many of each variant can be bought now. A variant the answer leaves out is in stock. With no hook every variant is in stock. |
-
-The package awaits both hooks, so a hook may be `async` and query the
-database. A page or an rpc writes `authorize(StoreCatalogAction.Read)`. That
-function has the `@redirect to=authorizeAsync` build tag, so the build calls
-`authorizeAsync`, which awaits the hook and throws `ForbiddenError` unless
-the answer is exactly `true`. The `availability` hook is awaited the same
-way, in `availabilityOfAsync`.
+| `authorize` | `(action: StoreCatalogAction) => boolean \| Promise<boolean>` | Returns `true` to allow the action. No hook and any other return value refuse with `ForbiddenError`. An `AuthError` the hook throws is thrown on unchanged. |
+| `availability` | `(variantIds: string[]) => Record<string, number> \| Promise<Record<string, number>>` | How many of each variant can be bought now. A variant the answer leaves out is in stock. |
 
 ## Permissions
 
-Every page's `load`, every `@rpc` function and the photo route call
-`authorize` first with one member of `StoreCatalogAction`.
-
-| Action | Guards |
+| `StoreCatalogAction` | Guards |
 |---|---|
-| `Shop` | The `collection`, `product` and `search` pages, the photo route and the rpc `shopCards`. An app that lets signed-out visitors shop returns `true` for it. |
+| `Shop` | The `collection`, `product` and `search` pages, the photo route and the `@rpc` function `shopCards`. |
 | `Read` | The `products` page. |
-| `ManageProducts` | The `product-editor` page and the rpcs `editProduct`, `editOptions`, `editVariants`, `editSpecs`, `uploadPhotos`, `orderPhotos`, `editPhoto`, `deletePhoto`. |
-| `ManageCollections` | The `collections` page and the rpcs `editCollection` and `deleteCollection`. |
+| `ManageProducts` | The `product-editor` page and the `@rpc` functions `editProduct`, `editOptions`, `editVariants`, `editSpecs`, `uploadPhotos`, `orderPhotos`, `editPhoto`, `deletePhoto`. |
+| `ManageCollections` | The `collections` page and the `@rpc` functions `editCollection` and `deleteCollection`. |
 
-The rpc `editOptions(productId, options, pending = [], discard = false):
-OptionsSave` saves a product's options together with the variant edits a
-person typed and has not saved, in one transaction, so a save of the options
-never replaces a typed price. `pending` holds only the edited variants. When
-the options would remove a variant that has a pending edit, nothing is
-written and the answer is `{ detail: null, lost: [titles] }`. The editor then
-names those variants and asks. A second call with `discard` set to `true`
-writes the options and drops those edits.
-
-The server functions below call no hook. They carry the `@server` build tag,
-so browser code cannot call them, and an app or a seed program calls them
-directly.
+The functions under Exports call no hook. An app or a seed program calls
+them directly.
 
 ## Exports
 
-Imported from `@elements/store-catalog`.
+Server functions of `@elements/store-catalog`.
 
 | Function | What it does |
 |---|---|
-| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. `at` dates a product a seed writes. |
+| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. `at` is when the product was added and, for an active product, when it was published, for a seed that writes past products. |
 | `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product, or `NotFoundError`. |
 | `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. |
 | `countProducts(filter?: ProductFilter): number` | How many products the filter matches on every page together. |
@@ -394,144 +257,105 @@ Imported from `@elements/store-catalog`.
 | `setOptions(productId, options: OptionInput[]): Variant[]` | Writes the options and values and makes one variant for each combination that has none. Returns every variant of the product. |
 | `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. |
 | `saveVariant(input: VariantInput): Variant` | Sets a variant's SKU, price, compare-at price and weight. |
-| `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | Reads of one product's parts. |
+| `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | The options, variants and specs of one product, and one variant. |
 | `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. |
 | `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. |
 | `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
-| `listCollections(): Collection[]`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize): CollectionsState`, `removeCollection(id)` | Reads and the removal of a collection. `collectionsPage` is one page of collections with `members`, `total`, `page` and `pageSize`. `removeCollection` deletes the collection and its list of products, keeps the products, and throws for an id no collection has. |
-| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. A `Photo` has no address: it has `id` and `version`, which the app's `photo` link takes. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
-| `reorderPhotos(productId, photoIds): Photo[]`, `setPhotoAlt(photoId, alt): Photo`, `setPhotoOptionValue(photoId, optionValueId \| null): Photo`, `removePhoto(photoId): void` | Changes to a product's photos. |
+| `listCollections()`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize)` | `listCollections` returns every collection. `findCollection`, `findCollectionByHandle` and `firstCollectionOf` return one collection: by id, by `handle`, and the first collection a product is in. `collectionProductIds` returns the ids of a collection's products. `collectionsPage` returns `{ collections, members, total, page, pageSize }`. |
+| `removeCollection(id): void` | Deletes the collection and its list of products, and keeps the products. |
+| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. A `Photo` has `id` and `version`, which the app's `photo` link takes. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
+| `reorderPhotos(productId, photoIds)`, `setPhotoAlt(photoId, alt)`, `setPhotoOptionValue(photoId, optionValueId \| null)`, `removePhoto(photoId)` | Changes to a product's photos. |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
 | `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }` of one photo. |
 | `productCards(filter?: CardFilter): CardPage` | The cards of active products, with `total` and `facets`. |
 | `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. |
-| `variantsById(variantIds): VariantSummary[]` | Each variant with its product title, `handle`, variant title, SKU, price, weight, a photo (`photoId`, `photoVersion`, `photoWidth`, `photoHeight`, `photoAlt`, each null with no photo) and `active`. |
+| `variantsById(variantIds): VariantSummary[]` | Each variant with `productTitle`, `handle`, `variantTitle`, `sku`, `priceCents`, `compareAtCents`, `weightGrams`, `active`, and its photo as `photoId`, `photoVersion`, `photoWidth`, `photoHeight` and `photoAlt`, each null with no photo. |
 | `allVariants(): VariantSummary[]` | Every variant of every product. |
-| `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, in any case, for products in any status. In the order of product title, then the variant's place. At most `limit` ids, and never more than 1000. An empty query finds none. |
-| `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page address and write it back. |
+| `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, for products in any status. At most `limit` ids, and never more than 1000. An empty query finds none. |
+| `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page's query string and write it back. |
 | `imageSize(type, data)`, `sniffPhotoType(data)` | The size and kind of a picture file, read from its header. |
 
-`setOptions` matches options and values by name. A value that is removed
-deletes its variants. A new option gives each existing variant its first
-value. Removing an option keeps one variant for each remaining combination.
-A name changed at the same position renames the row and keeps its variants.
+`setOptions` matches options and values by name. Removing a value deletes
+the variants that have it. Adding an option gives every existing variant the
+new option's first value. Removing an option keeps one variant for each
+remaining combination.
 
 `productCards` matches a product when one of its variants has a chosen value
 of every option in `optionValues` and a price from `minPriceCents` to
-`maxPriceCents`. The facets count the products of the collection, search or
-`productIds` before those two filters.
+`maxPriceCents`. An option with color swatches is a facet under its own
+name. Any other option is a facet only when two or more of the products
+shown have an option without swatches, every one of those products has this
+option, and its values are on one scale: numbers of one unit (`3.5 qt`,
+`5.5 qt`), letter sizes (`S`, `M`, `XL`), or words. A facet with one value
+is left out.
 
-A facet is offered only when its values read as one list for the products
-shown. `coherentFacets` in `src/facets.ts` decides:
-
-- A facet has the name of its option. An option with color swatches is a
-  facet under its own name, with the value most products come in first, so
-  `Color`, `Glaze` and `Material` are three facets.
-  `optionValues: { Color: ["Moss"] }` matches a variant with that value of
-  an option named `Color`.
-- Any other option is a facet only when two or more products have an option
-  without swatches, every one of them has this one, and its values are on
-  one scale: numbers of
-  one unit (`3.5 qt`, `5.5 qt`), letter sizes (`S`, `M`, `XL`), or words.
-  Quarts and inches in one option, or `S` and `10 in`, make no facet.
-- Values are in the order of their scale: by amount, `S` before `M` before
-  `L`, and words in the merchant's order.
-- A facet with one value is left out.
-
-`@elements/store-catalog/models` exports the types, the enums and the browser
+`@elements/store-catalog/models` exports the types, the enums, the browser
 functions `formatMoney`, `priceRange`, `slugify`, `versionOf` and
-`statusName`. It also exports the two link types the templates share:
-
-```ts
-type PhotoLink = (id: string, version: string) => string;
-
-interface CardLinks {
-  product: (handle: string) => string;
-  photo: PhotoLink;
-}
-```
+`statusName`, and the link types `PhotoLink` and `CardLinks`.
 
 ## Photos
 
-`@elements/store-catalog/router` exports `router`, which has one route,
-`GET /:id`. The route is relative, so the app mounts the router at the path
-it wants, as "Integration" shows, and writes the same path in the `photo`
-link it gives each page and template. The
-route sends the stored bytes with `Content-Type`, `Content-Length`,
-`Cache-Control: public, max-age=31536000, immutable` and an `ETag` made from
-the hash. It answers `304` to a matching `If-None-Match` without reading the
-bytes. An SVG is sent with a `Content-Security-Policy` that stops a script in
-the file from running. The package resizes no image.
+`@elements/store-catalog/router` exports `router`, which has one relative
+route, `GET /:id`. The app mounts it at the path it wants and writes the
+same path in the `photo` link it gives each page. The route sends the stored
+bytes with `Cache-Control: public, max-age=31536000, immutable` and an
+`ETag` made from the hash, and answers `304` to a matching `If-None-Match`.
+`version` in the link is the first 12 characters of the hash of the photo's
+bytes, so a changed photo has a new address. An SVG is sent with a
+`Content-Security-Policy` that stops a script in the file from running. The
+package resizes no image.
 
 ## Pages
 
-Each page is a `load` function and a template with two attributes: `data`,
-which is what `load` returns, and `links`, which the app's wrapper page
-writes. Both are required. The Route column is where the store scaffold
-routes the page. An app routes each page where it wants, with the same
-params.
+`load(req, res)` is imported from `@elements/store-catalog/pages/<folder>`
+and the template from `@elements/store-catalog/pages/<folder>/template`.
+The template takes `data`, which `load` returns, and `links`.
 
-| Folder | Tag | Data type | Links type | Route | `load` reads |
-|---|---|---|---|---|---|
-| `collection` | `<Collection>` | `CollectionData` | `CollectionLinks` | `/collections/:handle` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
-| `product` | `<Product>` | `ProductData` | `ProductLinks` | `/products/:handle` | `params.handle`; query `variant` |
-| `search` | `<Search>` | `SearchData` | `SearchLinks` | `/search` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
-| `products` | `<Products>` | `ProductsData` | `ProductsLinks` | `/b/products` | query `q`, `status`, `page` |
-| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `ProductEditorLinks` | `/b/products/:id`, where `:id` is a product id or `new` | `params.id` |
-| `collections` | `<Collections>` | `CollectionsData` | `CollectionsLinks` | `/b/collections` | query `page` |
+| Folder | Tag | Data type | Links type | `load` reads |
+|---|---|---|---|---|
+| `products` | `<Products>` | `ProductsData` | `ProductsLinks` | query `q`, `status`, `page` |
+| `product-editor` | `<ProductEditor>` | `ProductEditorData` | `ProductEditorLinks` | `params.id`: a product id, or `new` |
+| `product` | `<Product>` | `ProductData` | `ProductLinks` | `params.handle`; query `variant` |
+| `collections` | `<Collections>` | `CollectionsData` | `CollectionsLinks` | query `page` |
+| `collection` | `<Collection>` | `CollectionData` | `CollectionLinks` | `params.handle`; query `sort`, `min`, `max`, `opt.<Name>=a,b` |
+| `search` | `<Search>` | `SearchData` | `SearchLinks` | query `q`, `sort`, `min`, `max`, `opt.<Name>=a,b` |
 
-The page's `index.ts` exports its links type and its data type:
+Each member of a links type is required. A member that accepts `null` is a
+link to a page the app may not have. With `collections: null` the products
+page draws no Collections button, and with `storeProduct: null` the editor
+draws no "View in store" button. With `collection: null` the product page
+names the collection with no link, and a search with no products lists no
+collections. With `storeCollection: null` each row of the collections page
+shows the collection's `handle` with no link.
 
 | Links type | Members |
 |---|---|
+| `ProductsLinks` | `product: (id: string) => string` (the editor of a product), `newProduct: string`, `collections: string \| null`, `photo: PhotoLink` |
+| `ProductEditorLinks` | `products: string`, `product: (id: string) => string` (the editor, which a new product opens in once it is saved), `storeProduct: ((handle: string) => string) \| null`, `photo: PhotoLink` |
+| `ProductLinks` | `product: (handle: string) => string`, `collection: ((handle: string) => string) \| null`, `photo: PhotoLink` |
+| `CollectionsLinks` | `products: string`, `storeCollection: ((handle: string) => string) \| null` |
 | `CollectionLinks` | `product: (handle: string) => string`, `photo: PhotoLink` |
-| `ProductLinks` | `product: (handle: string) => string`, `collection: (handle: string) => string`, `photo: PhotoLink` |
-| `SearchLinks` | `product: (handle: string) => string`, `collection: (handle: string) => string`, `photo: PhotoLink` |
-| `ProductsLinks` | `product: (id: string) => string` (the editor of a product), `newProduct: string`, `collections: string`, `photo: PhotoLink` |
-| `ProductEditorLinks` | `products: string`, `product: (id: string) => string` (the editor of a product), `storeProduct: (handle: string) => string`, `photo: PhotoLink` |
-| `CollectionsLinks` | `products: string`, `storeCollection: (handle: string) => string` |
+| `SearchLinks` | `product: (handle: string) => string`, `collection: ((handle: string) => string) \| null`, `photo: PhotoLink` |
 
-A page writes no other address. A filter, a sort, a search and the number of
-a page are a query string on the address the page is at (`?q=pot&page=2`),
-which the browser resolves, so none of them needs a link. The search form
-has no `action` and loads the page it is on with `?q=`. Saving a new product
-in the editor returns the product, and the template then opens
-`links.product` of its id.
-
-The menu entries and a wrapper page are under "Integration".
-
-`min` and `max` are prices in units of the currency with no cents, such as `min=20`. The
-products page reads one page of 25 products and their count, and its search,
-status and page are in the address. An app that routes the collections page
-under the products page's path, such as `/b/products/collections`, routes it
-before `/b/products/:id`.
+`PhotoLink` is `(id: string, version: string) => string`. A filter, a sort,
+a search and the number of a page are a query string on the page's own
+address. `min` and `max` are prices in units of the currency, such as
+`min=20` or `max=148.50`. An app that routes the collections page under the products
+page's path, such as `/b/products/collections`, routes it before
+`/b/products/:id`.
 
 The product page writes the picked variant's id to the address
-(`?variant=`) each time a shopper picks an option value, replacing the
-entry in the browser's history, and starts on the variant the address names
-(`ProductData.variantId`). A reload or a shared link opens on that variant.
-
-The search page with no products to show, before a search and when nothing
-matches, links to up to eight collections that hold a product
-(`SearchData.collections`).
-
-The collections page lists 50 collections a page, in the merchant's order,
-with the page in the address (`?page=`), and offers up to 2000 products to
-add to one. A save and a delete answer with the page being shown, as it is
-after the change. Deleting a collection
-asks first in a dialog that names it and says how many products it holds.
-
-In the product editor each section has its own save, and a save of one
-section keeps what is typed in the others. "Save options" also saves the
-edited rows of the variants grid. Deleting a photo asks first.
+(`?variant=`) and starts on the variant the address names. In the product
+editor each section has its own save, and a save of one section keeps what
+is typed in the others.
 
 ## Events
 
-The add button of `<Product>` dispatches a `CustomEvent` named
-`store-catalog:add` from the button. The event bubbles, so an app listens on
-any element around the template, or on `document`. The name is also the
-constant `ADD_EVENT` of `@elements/store-catalog/models`. The event's
-`detail` is an `AddDetail`:
+The add button of `<Product>` dispatches a bubbling `CustomEvent` named
+`store-catalog:add`, the constant `ADD_EVENT` of
+`@elements/store-catalog/models`. An app listens on an element around the
+template with `onstore-catalog:add={...}`. The event's `detail` is an
+`AddDetail`:
 
 ```ts
 interface AddDetail {
@@ -542,13 +366,9 @@ interface AddDetail {
 ```
 
 A listener that adds the variant to a cart passes its promise to
-`waitUntil`, in the same turn as the event. The button reads "Adding" and
-keeps its size until every promise passed has settled. When all of them
-succeed, the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to your bag."
-under the button. When one rejects, the page writes that error's message
-there, or "This could not be added to your bag. Try again." for an error with
-no message. When no listener calls `waitUntil`, the button returns to "Add to
-bag" at once and the page writes nothing.
+`waitUntil`. The button reads "Adding" until every promise passed has
+settled, and then the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to
+your bag." or the message of the error a promise rejected with.
 
 ## Templates
 
@@ -564,20 +384,8 @@ Imported from `@elements/store-catalog/templates/<name>`.
 | `specs-table` | `<SpecsTable>` | `specs: Spec[]`, `label = "Specifications"` |
 | `card-browser` | `<CardBrowser>` | `filter: CardFilter`, `page: CardPage`, `links: CardLinks`, `currency = "USD"`, `pageSize = 24` |
 
-`href`, `photo` and `links` are required and have no default: the app gives
-them where it uses the template. A home page that shows a grid writes
-`<ProductGrid {cards} links={{ product, photo }} />` with the two functions
-of its `app/shared/links.ts`.
-
-A photo is drawn in a 4 by 5 box with `object-fit: cover`, with its `width`
-and `height` attributes, and with `loading="lazy"` except in the first row of
-a grid and the large photo of a gallery. `<CardBrowser>` is the grid with the
-filter panel and the sort select that the collection and search pages use. A
-facet with more than eight values lists the first eight and every ticked
-one, with a "Show all" button for the rest. A change of filter calls the rpc
-`shopCards` and writes the filter to the query string of the address the
-page is at, with `history.replaceState`. The grid stays fully drawn while the
-request runs. A card is known by its `id`, so a card in both the old and the
-new list keeps its elements, and a grid decides which photos load at once
-from the cards it is first drawn with, so no photo already in the page is
-loaded again.
+`CardLinks` is `{ product: (handle: string) => string; photo: PhotoLink }`.
+`<CardBrowser>` is the grid with the filter panel and the sort select that
+the collection and search pages use. A change of filter calls the `@rpc`
+function `shopCards` and writes the filter to the query string of the page's
+address.
