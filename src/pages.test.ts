@@ -324,6 +324,14 @@ test("store pages", () => {
     assert(page.includes(`href='/t-shop/c/${data.collection?.handle}'`), "the trail links to the collection");
     assert(page.includes(`src='/t-img/${data.photos[0].id}/${data.photos[0].version}'`), "a photo's address is the app's");
     equal(strayAddresses(page), []);
+
+    // An app with no collection page passes null: the trail names the collection with no link.
+    const bare = new Product({ data, links: { ...SHOP_LINKS, collection: null } }).toHtml();
+
+    assert(bare.includes(`>${data.collection?.title}</a>`), "the trail names the collection");
+    assert(!bare.includes("/t-shop/c/"), "the trail links to a collection");
+    assert(!bare.includes("href=''"), "the page has an empty link");
+    assert(bare.includes(`href='/t-shop/p/${mug.handle}'`), "a related product still links");
   });
 
   test("a product whose every variant is sold out says so on its button", () => {
@@ -414,6 +422,13 @@ test("store pages", () => {
     assert(empty.includes(`href='/t-shop/c/${none.collections[0].handle}'`), "and links to a collection");
     equal(strayAddresses(empty), []);
     assert(new Search({ data: blank, links: SHOP_LINKS }).toHtml().includes("Search by a product"), "a blank search asks for one");
+
+    // An app with no collection page passes null: no collection is listed.
+    const bare = new Search({ data: none, links: { ...SHOP_LINKS, collection: null } }).toHtml();
+
+    assert(bare.includes("No products match"), "no match says so");
+    assert(!bare.includes("Browse a collection"), "the collections are listed");
+    assert(!bare.includes("href="), "the page has a link");
   });
 
   test("a card that stays in a grid after its cards change keeps the attributes of its photo", () => {

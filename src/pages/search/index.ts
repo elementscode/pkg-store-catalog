@@ -47,9 +47,11 @@ export interface BrowseLink {
  * The links the search page takes from the app: the store's page of a
  * product and of a collection, each by its handle, and a photo. The search
  * form loads the page it is on again with `?q=`, so it needs no link.
+ * `collection` is null in an app that does not route the collection page:
+ * a search with nothing to show then lists no collections.
  */
 export interface SearchLinks extends CardLinks {
-  collection: (handle: string) => string;
+  collection: ((handle: string) => string) | null;
 }
 
 /**

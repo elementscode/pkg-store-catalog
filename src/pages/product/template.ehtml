@@ -157,7 +157,7 @@ function paragraphs(description: string): string[] {
     <div>
       <ol e:if={data.collection !== null} class="store-catalog-product-trail" aria-label="Breadcrumb">
         <li>
-          <a href={links.collection(data.collection?.handle ?? "")}>{data.collection?.title}</a>
+          <a href={links.collection?.(data.collection?.handle ?? "")}>{data.collection?.title}</a>
         </li>
         <li aria-current="page">{data.product.title}</li>
       </ol>

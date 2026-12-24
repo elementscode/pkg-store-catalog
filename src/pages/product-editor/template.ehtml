@@ -738,9 +738,9 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
         {statusName(editor.status)}
       </Badge>
       <ButtonLink
-        e:if={isActive(editor)}
+        e:if={isActive(editor) && links.storeProduct !== null}
         slot="actions"
-        href={links.storeProduct(editor.handle)}
+        href={links.storeProduct?.(editor.handle) ?? ""}
       >
         View in store
       </ButtonLink>

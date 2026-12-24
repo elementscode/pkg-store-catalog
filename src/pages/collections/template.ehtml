@@ -378,9 +378,9 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
                   <span class="store-catalog-collections-title">{collection.title}</span>
                   <a
                     class="store-catalog-collections-handle"
-                    href={links.storeCollection(collection.handle)}
+                    href={links.storeCollection?.(collection.handle)}
                   >
-                    {links.storeCollection(collection.handle)}
+                    {links.storeCollection?.(collection.handle) ?? collection.handle}
                   </a>
                 </TableCell>
                 <TableCell align="end">{collection.productCount}</TableCell>

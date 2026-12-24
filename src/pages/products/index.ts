@@ -16,12 +16,14 @@ const PAGE_SIZE = 25;
  * The links the products page takes from the app: the editor of a product,
  * by its id, the editor of a new product, the collections page, and a
  * photo. The search, the status and the page are a query string on the
- * page's own address, so they need no link.
+ * page's own address, so they need no link. `collections` is null in an
+ * app that does not route the collections page: the Collections button is
+ * then not drawn.
  */
 export interface ProductsLinks {
   product: (id: string) => string;
   newProduct: string;
-  collections: string;
+  collections: string | null;
   photo: PhotoLink;
 }
 

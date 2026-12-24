@@ -69,13 +69,17 @@ function onSubmit(data: SearchData, form: { q: string }): void {
         </p>
       </div>
 
-      <nav e:if={data.collections.length > 0} class="store-catalog-search-browse" aria-label="Collections">
+      <nav
+        e:if={data.collections.length > 0 && links.collection !== null}
+        class="store-catalog-search-browse"
+        aria-label="Collections"
+      >
         <h2 class="store-catalog-search-browse-title">Browse a collection</h2>
         <ul class="store-catalog-search-links">
           <li e:for={collection of data.collections}>
             <a
               class="store-catalog-search-link"
-              href={links.collection(collection.handle)}
+              href={links.collection?.(collection.handle)}
             >
               {collection.title}
             </a>

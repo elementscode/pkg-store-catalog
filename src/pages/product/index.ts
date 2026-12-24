@@ -42,9 +42,11 @@ export interface ProductData {
 /**
  * The links the product page takes from the app: the store's page of a
  * product and of a collection, each by its handle, and a photo.
+ * `collection` is null in an app that does not route the collection page:
+ * the trail above the title then names the collection with no link.
  */
 export interface ProductLinks extends CardLinks {
-  collection: (handle: string) => string;
+  collection: ((handle: string) => string) | null;
 }
 
 /**

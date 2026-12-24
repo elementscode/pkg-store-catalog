@@ -7,11 +7,13 @@ import { productDetail } from "../../products";
  * The links the product editor takes from the app: the products page, the
  * editor of a product, by its id, which a new product opens in once it is
  * saved, the store's page of a product, by its handle, and a photo.
+ * `storeProduct` is null in an app that does not route the store's product
+ * page: "View in store" is then not drawn.
  */
 export interface ProductEditorLinks {
   products: string;
   product: (id: string) => string;
-  storeProduct: (handle: string) => string;
+  storeProduct: ((handle: string) => string) | null;
   photo: PhotoLink;
 }
 

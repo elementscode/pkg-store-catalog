@@ -77,7 +77,11 @@ function price(row: ProductRow, currency: string): string {
       title={data.title}
       description="Everything the store sells, with its status and price."
     >
-      <ButtonLink slot="actions" href={links.collections}>Collections</ButtonLink>
+      <ButtonLink
+        e:if={links.collections !== null}
+        slot="actions"
+        href={links.collections ?? ""}
+      >Collections</ButtonLink>
       <ButtonLink slot="actions" href={links.newProduct} variant="primary">Add product</ButtonLink>
     </PageHeader>
 

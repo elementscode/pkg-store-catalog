@@ -18,10 +18,12 @@ export interface CollectionProduct {
  * The links the collections page takes from the app: the products page,
  * and the store's page of a collection, by its handle. The page of the
  * list is a query string on the page's own address, so it needs no link.
+ * `storeCollection` is null in an app that does not route the store's
+ * collection page: each row then shows the collection's handle with no link.
  */
 export interface CollectionsLinks {
   products: string;
-  storeCollection: (handle: string) => string;
+  storeCollection: ((handle: string) => string) | null;
 }
 
 /** What the collections page shows. */

@@ -58,6 +58,14 @@ test("merchant pages", () => {
     assert(page.includes("href='/t-admin/groups'"), "the page links to the collections");
     assert(page.includes("Active"), "the status is not shown");
     assert(page.includes("From $99"), "the price range is not shown");
+
+    // An app with no collections page passes null, and the button is not drawn.
+    const bare = new Products({ data, links: { ...MERCHANT_LINKS, collections: null } }).toHtml();
+
+    assert(bare.includes("href='/t-admin/add'"), "the page still links to a new product");
+    assert(!bare.includes("/t-admin/groups"), "the collections link is drawn");
+    assert(!bare.includes("Collections"), "the Collections button is drawn");
+    assert(!bare.includes("href=''"), "the page has an empty link");
   });
 
   test("every link of the products page comes from links, or is a query on its own address", () => {
@@ -213,6 +221,15 @@ test("merchant pages", () => {
     assert(page.includes("height='1000'"), "the photo has no height");
     assert(page.includes("loading='lazy'"), "the photo is not lazy");
     assert(page.includes("The oven on a stove"), "the photo has no alt text");
+    assert(page.includes("View in store"), "an active product has no link to the store");
+
+    // An app with no store page of a product passes null, and the button is not drawn.
+    const bare = new ProductEditor({ data, links: { ...MERCHANT_LINKS, storeProduct: null } }).toHtml();
+
+    assert(bare.includes(`>${title}</h1>`), "the heading is not the product's title");
+    assert(!bare.includes("View in store"), "the link to the store is drawn");
+    assert(!bare.includes("/t-shop/p/"), "the page links to the store");
+    assert(!bare.includes("href=''"), "the page has an empty link");
   });
 
   test("the editor names the one variant of a product with no options, and hides a draft", () => {
@@ -271,6 +288,14 @@ test("merchant pages", () => {
     assert(page.includes("Save collection"), "the form is not on the page");
     assert(page.includes(first.title), "a product cannot be added");
     assert(count(page, "Add a collection") > 0, "the form does not say what it does");
+
+    // An app with no store page of a collection passes null: the handle is text with no link.
+    const bare = new Collections({ data, links: { ...MERCHANT_LINKS, storeCollection: null } }).toHtml();
+
+    assert(bare.includes(handle), "the collection's handle is not shown");
+    assert(!bare.includes("/t-shop/c/"), "the page links to the store");
+    assert(!bare.includes("href=''"), "the page has an empty link");
+    equal(strayAddresses(bare), []);
   });
 
   test("the collections page offers a draft product and says it is a draft", () => {
