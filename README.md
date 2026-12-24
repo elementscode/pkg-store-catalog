@@ -247,6 +247,12 @@ The store pages read their filter from the query string of the address:
 in units of the currency, such as `max=148.50`. The product page reads and
 writes the picked variant's id as `?variant=`.
 
+The maximum length of a search is 200 characters, and a longer search is
+cut. The maximum length of an option's name, of a value and of a handle is
+100 characters. A filter names at most 10 options with 50 values each, and
+the `@rpc` function `shopCards` returns at most 96 cards. `filterFromQuery`
+and `shopCards` leave out a member of a filter that is outside those.
+
 Templates for an app's own pages, imported from
 `@elements/store-catalog/templates/<name>`:
 

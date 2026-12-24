@@ -12,6 +12,17 @@ import {
   setProductStatus,
   setSpecs,
 } from "./products";
+import { shopCards } from "./rpc";
+import {
+  MOST_CARDS,
+  MOST_NAME,
+  MOST_OPTIONS,
+  MOST_QUERY,
+  MOST_VALUES,
+  boundedFilter,
+  filterFromQuery,
+  filterToQuery,
+} from "./shop-filter";
 import { NO_ID, allowAll, makePhoto, makePot, makeProduct, png, unique } from "./test-catalog";
 
 /* A collection of a pot in two sizes and two colors at $148 to $198, a
@@ -51,6 +62,81 @@ test("cards", () => {
     equal(pot.compareAtFromCents, null);
     equal(pot.vendor, null);
     equal(productCards({ collectionHandle: "no-such-collection" }).total, 0);
+  });
+
+  test("shopCards reads only a filter's own members, each within its bounds", () => {
+    allowAll();
+
+    const shop = makeShop();
+    const names: Record<string, string[]> = {};
+
+    for (let at = 0; at < 500; at++) {
+      names[`Option ${at}`] = ["a"];
+    }
+
+    // What a browser can send in place of a filter: every member the wrong
+    // kind of value, or far past any page's use of it.
+    const hostile = {
+      collectionHandle: shop.collection.handle,
+      query: 7,
+      optionValues: "Color",
+      minPriceCents: "1; drop table",
+      maxPriceCents: -5,
+      sort: "title; drop table",
+      limit: 1e12,
+      offset: -5,
+      productIds: "every",
+      extra: { deep: true },
+    } as unknown as Parameters<typeof shopCards>[0];
+
+    const page = shopCards(hostile);
+
+    equal(titles(page.cards), ["Stoneware", "Enamel", "Linen"]);
+    equal(shopCards(null as unknown as Parameters<typeof shopCards>[0]).cards.length <= MOST_CARDS, true);
+
+    const bounded = boundedFilter({
+      query: "a".repeat(200000),
+      collectionHandle: "h".repeat(MOST_NAME + 1),
+      optionValues: { ...names, Color: ["Moss", "x".repeat(MOST_NAME + 1), 7] },
+      limit: 5000,
+      offset: 2.5,
+      productIds: [shop.mug.id, "../../etc", 7, ...new Array(500).fill(shop.mug.id)],
+    });
+
+    equal(bounded.query?.length, MOST_QUERY);
+    equal(bounded.collectionHandle, undefined);
+    equal(Object.keys(bounded.optionValues ?? {}).length, MOST_OPTIONS);
+    equal(bounded.limit, MOST_CARDS);
+    equal(bounded.offset, undefined);
+    equal(bounded.productIds?.length, MOST_CARDS - 2);
+    equal(boundedFilter({ optionValues: { Color: ["Moss", "x".repeat(MOST_NAME + 1), 7] } }).optionValues, {
+      Color: ["Moss"],
+    });
+    equal(boundedFilter({ optionValues: { Color: new Array(500).fill("Moss") } }).optionValues?.Color.length, MOST_VALUES);
+  });
+
+  test("an option named __proto__ is a filter's member like any other", () => {
+    allowAll();
+
+    const product = makeProduct(`Proto Mug ${unique()}`, 2400);
+
+    setOptions(product.id, [{ name: "__proto__", values: [{ value: "Moss" }, { value: "Sand" }] }]);
+    setProductStatus(product.id, ProductStatus.Active);
+
+    const fromAddress = filterFromQuery({ "opt.__proto__": "Moss", "opt.constructor": "x" });
+    const fromBrowser = boundedFilter(JSON.parse(`{"optionValues":{"__proto__":["Moss"]}}`));
+
+    equal(Object.keys(fromAddress.optionValues ?? {}), ["__proto__", "constructor"]);
+    equal(Object.getPrototypeOf(fromAddress.optionValues), Object.prototype);
+    equal(Object.keys(fromBrowser.optionValues ?? {}), ["__proto__"]);
+    equal(({} as Record<string, unknown>).Moss, undefined);
+
+    const found = productCards({ ...fromBrowser, productIds: [product.id] });
+    const none = productCards({ optionValues: fromBrowser.optionValues, productIds: [NO_ID] });
+
+    equal(found.cards.map((card) => card.id), [product.id]);
+    equal(none.cards, []);
+    equal(filterToQuery(fromBrowser), "?opt.__proto__=Moss");
   });
 
   test("a card has the product's first two photos and the colors of its color option", () => {

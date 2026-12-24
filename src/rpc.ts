@@ -27,6 +27,7 @@ import {
   VariantInput,
 } from "./models";
 import { addPhoto, findPhoto, listPhotos, removePhoto, reorderPhotos, setPhotoAlt, setPhotoOptionValue } from "./photos";
+import { MOST_CARDS, boundedFilter } from "./shop-filter";
 import {
   findVariant,
   listVariants,
@@ -35,9 +36,6 @@ import {
   saveVariant,
   setSpecs,
 } from "./products";
-
-/* The most cards one call from a browser returns. */
-const MOST_CARDS = 96;
 
 /** Photos picked in the product editor, for one product. */
 export interface PhotoUpload {
@@ -65,14 +63,18 @@ export interface CollectionSaved {
 
 /**
  * The cards a collection or search page shows after a shopper changes a
- * filter, the sort or asks for more.
+ * filter, the sort or asks for more. The filter is the browser's, so only
+ * the members boundedFilter keeps are read, each within its bounds, and at
+ * most MOST_CARDS cards come back.
  *
  * @rpc
  */
 export function shopCards(filter: CardFilter): CardPage {
   authorize(StoreCatalogAction.Shop);
 
-  return productCards({ ...filter, limit: Math.min(filter.limit ?? MOST_CARDS, MOST_CARDS) });
+  const bounded = boundedFilter(filter);
+
+  return productCards({ ...bounded, limit: bounded.limit ?? MOST_CARDS });
 }
 
 /** @rpc */
