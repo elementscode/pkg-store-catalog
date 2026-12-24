@@ -173,7 +173,7 @@ program calls directly.
 | `listCollections()`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)` | Every collection, and one collection: by id, by `handle`, and the first a product is in. | the caller authorizes |
 | `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize)` | The ids of a collection's products, and `{ collections, members, total, page, pageSize }`. | the caller authorizes |
 | `removeCollection(id): void` | Deletes the collection and keeps its products. | the caller authorizes |
-| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded, with no resize and no size limit. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. | the caller authorizes |
+| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded, with no resize. The maximum size of a file is 25 MB. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. | the caller authorizes |
 | `reorderPhotos(productId, photoIds)`, `setPhotoAlt(photoId, alt)`, `setPhotoOptionValue(photoId, optionValueId \| null)`, `removePhoto(photoId)` | Changes to a product's photos. | the caller authorizes |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. | the caller authorizes |
 | `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }`. | the caller authorizes |
@@ -280,7 +280,7 @@ and passes `config.storeCatalog` as `opts`.
 | Option | Default | Meaning |
 |---|---|---|
 | `currency` | `"USD"` | The currency every price is written in. The package converts no price. |
-| `lowStockAt` | `5` | A variant with this many or fewer left is shown as low in stock. |
+| `lowStockAt` | `5` | A variant with this many or fewer left is shown as low in stock, with its count: "Only 2 left". The product page's data holds the count of such a variant and of no other, so `0` shows no count. |
 
 ## Photos
 
@@ -289,6 +289,14 @@ route, `GET /:id`. The app mounts it at a path and writes the same path in
 the `photo` link of each page. `version` in the link is the first 12
 characters of the hash of the photo's bytes, so a changed photo has a new
 address and the route lets a browser cache the bytes for a year.
+
+The route serves the photo of an active product to every session the hook
+allows `Shop`. It serves the photo of a draft or archived product to a
+session the hook allows `Read` or `ManageProducts`, with a private cache
+header, and answers 404 to any other. A photo's content type is one of the
+five of `PhotoType`, which `addPhoto` checks against the file's bytes. An
+uploaded file's name becomes the first 300 characters of the photo's
+description and nothing else.
 
 ## Permissions
 

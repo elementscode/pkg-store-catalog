@@ -40,6 +40,12 @@ export enum PhotoType {
   Gif = "image/gif",
 }
 
+/** The most bytes a photo's file has: 25 MB. addPhoto refuses a larger file before it reads it. */
+export const MOST_PHOTO_BYTES = 25 * 1024 * 1024;
+
+/** The most characters of a photo's description. */
+export const MOST_ALT = 300;
+
 /** Every kind of picture file a photo can be. */
 export const PHOTO_TYPES: PhotoType[] = [
   PhotoType.Svg,

@@ -1,6 +1,15 @@
 import { NotFoundError, Sql, ValidationError, db, sql } from "@elements/app";
 import { imageSize, sniffPhotoType } from "./image-size";
-import { PHOTO_TYPES, Photo, PhotoBytes, PhotoInput, PhotoType, versionOf } from "./models";
+import {
+  MOST_PHOTO_BYTES,
+  PHOTO_TYPES,
+  Photo,
+  PhotoBytes,
+  PhotoInput,
+  PhotoType,
+  ProductStatus,
+  versionOf,
+} from "./models";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -85,6 +94,10 @@ function checkedType(input: PhotoInput): PhotoType {
 export function addPhoto(input: PhotoInput): Photo {
   if (input.data.length === 0) {
     throw new ValidationError("The file is empty.");
+  }
+
+  if (input.data.length > MOST_PHOTO_BYTES) {
+    throw new ValidationError("A photo is at most 25 MB.");
   }
 
   const contentType = checkedType(input);
@@ -209,23 +222,36 @@ export function removePhoto(photoId: string): void {
   `;
 }
 
+/** What the photo route reads about a photo before it reads the bytes. */
+export interface PhotoVersion {
+  contentType: PhotoType;
+  hash: string;
+
+  /** Whether the photo's product is active, so the store shows it. */
+  active: boolean;
+}
+
 /**
- * The content type and hash of a photo, without its bytes. The photo route
- * answers a browser that already has the photo from these.
+ * The content type and hash of a photo, without its bytes, and whether its
+ * product is active. The photo route answers a browser that already has
+ * the photo from these, and serves the photo of a product that is not
+ * active to the merchant only.
  *
  * @server
  */
-export function photoVersion(photoId: string): Omit<PhotoBytes, "data"> {
+export function photoVersion(photoId: string): PhotoVersion {
   if (!UUID.test(photoId)) {
     throw new NotFoundError("No photo has that id.");
   }
 
-  return db.query<Omit<PhotoBytes, "data">>`
+  return db.query<PhotoVersion>`
     select
       f.contentType,
-      d.hash
+      d.hash,
+      p.status = ${ProductStatus.Active} as active
     from storeCatalog.photos f
     join storeCatalog.photoData d on d.photoId = f.id
+    join storeCatalog.products p on p.id = f.productId
     where f.id = ${photoId}
   `.firstOrThrow("No photo has that id.");
 }

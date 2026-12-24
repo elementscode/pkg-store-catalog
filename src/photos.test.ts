@@ -1,7 +1,19 @@
-import { NotFoundError, Request, Response, ValidationError, test, assert, equal, throws } from "@elements/app";
+import {
+  NotFoundError,
+  Request,
+  Response,
+  ValidationError,
+  session,
+  test,
+  assert,
+  equal,
+  throws,
+} from "@elements/app";
 import { configure } from "./configure";
 import { imageSize, sniffPhotoType } from "./image-size";
-import { PhotoType } from "./models";
+import { MOST_ALT, MOST_PHOTO_BYTES, PhotoType, ProductStatus, StoreCatalogAction } from "./models";
+import { setProductStatus } from "./products";
+import { uploadPhotos } from "./rpc";
 import {
   addPhoto,
   listPhotos,
@@ -253,6 +265,77 @@ test("photos", () => {
     equal(res.headers["Content-Security-Policy"], "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     assert(throws(() => servePhoto(request(NO_ID), response())) instanceof NotFoundError);
     assert(throws(() => servePhoto(request("../etc"), response())) instanceof NotFoundError);
+  });
+
+  test("the photo of a draft or archived product is served to the merchant only, and no shared cache keeps it", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const photo = makePhoto(product.id);
+    const open = response();
+
+    // An active product's photo is the store's: anyone gets it.
+    session.logout();
+    assert(servePhoto(request(photo.id), open) !== undefined, "a visitor gets an active product's photo");
+    equal(open.headers["Cache-Control"], "public, max-age=31536000, immutable");
+    equal(open.headers["X-Content-Type-Options"], "nosniff");
+
+    for (const status of [ProductStatus.Draft, ProductStatus.Archived]) {
+      allowAll();
+      setProductStatus(product.id, status);
+
+      const own = response();
+
+      assert(servePhoto(request(photo.id), own) !== undefined, `the merchant gets the photo of a ${status} product`);
+      equal(own.headers["Cache-Control"], "private, max-age=31536000, immutable");
+
+      // A visitor, with a hook that allows everyone, and with the photo's
+      // ETag in hand.
+      session.logout();
+
+      const visitor = response();
+      const refused = throws(() => servePhoto(request(photo.id), visitor));
+      const cached = throws(() => servePhoto(request(photo.id, `"${photo.hash}"`), response()));
+
+      assert(refused instanceof NotFoundError, `a visitor: got ${refused}`);
+      assert(cached instanceof NotFoundError, `a visitor with the ETag: got ${cached}`);
+      equal(refused.message, throws(() => servePhoto(request(NO_ID), response())).message);
+      equal(visitor.headers, {});
+
+      // A signed-in customer, whom the app's hook allows Shop and nothing else.
+      session.login(crypto.randomUUID());
+      configure({}, { authorize: (action) => action === StoreCatalogAction.Shop });
+
+      assert(throws(() => servePhoto(request(photo.id), response())) instanceof NotFoundError, "a customer");
+    }
+  });
+
+  test("a photo's file is at most 25 MB, and a file's name is only the words of its description", () => {
+    allowAll();
+
+    const product = makeProduct();
+    const large = Buffer.concat([png(10, 10), Buffer.alloc(MOST_PHOTO_BYTES)]);
+    const refused = throws(() => addPhoto({ productId: product.id, contentType: PhotoType.Png, data: large }));
+
+    assert(refused instanceof ValidationError, `got ${refused}`);
+    equal(refused.message, "A photo is at most 25 MB.");
+
+    const file = (name: string) => ({ name, contentType: PhotoType.Png, data: png(10, 10) });
+
+    const photos = uploadPhotos({
+      productId: product.id,
+      files: [
+        file("../../x.png"),
+        file("/etc/passwd"),
+        file(`${"a".repeat(200000)}.png`),
+        file(`${".a".repeat(100000)}!`),
+      ] as unknown as Parameters<typeof uploadPhotos>[0]["files"],
+    });
+
+    equal(photos.map((each) => each.alt.length <= MOST_ALT), [true, true, true, true]);
+    equal(photos[0].alt, "../../x");
+    equal(photos[1].alt, "/etc/passwd");
+    equal(photos.every((each) => each.id !== "../../x.png" && each.contentType === PhotoType.Png), true);
   });
 
   test("the photo route asks the authorize hook, and refuses with none", () => {

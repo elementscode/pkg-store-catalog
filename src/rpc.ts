@@ -15,6 +15,7 @@ import {
   CardPage,
   Collection,
   CollectionInput,
+  MOST_ALT,
   OptionInput,
   OptionsSave,
   Photo,
@@ -134,6 +135,20 @@ export function editSpecs(productId: string, specs: SpecInput[]): Spec[] {
   return setSpecs(productId, specs);
 }
 
+/*
+ * The description a new photo starts with: its file's name without the
+ * extension, with dashes and underscores as spaces, cut to MOST_ALT
+ * characters. The name is the browser's. It is used for these words only:
+ * a photo is stored under an id the database makes, and no file is named
+ * after it. The name is cut before it is read, and each expression reads
+ * it once.
+ */
+function altOf(fileName: unknown): string {
+  const name = typeof fileName === "string" ? fileName.slice(0, MOST_ALT) : "";
+
+  return name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
+}
+
 /**
  * Adds the picked files to a product's photos, all or none, and returns
  * every photo of the product. A photo's description starts as its file's
@@ -150,7 +165,7 @@ export function uploadPhotos(upload: PhotoUpload): Photo[] {
         productId: upload.productId,
         contentType: file.contentType,
         data: file.data,
-        alt: file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " "),
+        alt: altOf(file.name),
       });
     }
 
