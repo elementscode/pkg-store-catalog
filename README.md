@@ -134,38 +134,38 @@ title, price and photo of a cart line or an inventory row,
 
 ## Exports
 
-Server functions of `@elements/store-catalog`. They call no hook, so an
-app or a seed program calls them directly.
+Server functions of `@elements/store-catalog`, which an app or a seed
+program calls directly.
 
-| Function | What it does |
-|---|---|
-| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. It is a draft, which no store page and no card shows, unless `status` says active. |
-| `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product in any status, or `NotFoundError`. The caller checks `status` before it shows a shopper the product. |
-| `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. A `ProductRow` is a `Product` with `variantCount`, `priceFromCents`, `priceToCents` and `photo: CardPhoto \| null`. |
-| `countProducts(filter?: ProductFilter): number` | How many products the filter matches. |
-| `setProductStatus(id, status, at?): Product` | Sets the status. A product that becomes active for the first time is published at `at`. No function deletes a product: `ProductStatus.Archived` takes it out of the store. |
-| `productDetail(productId): ProductDetail` | `{ product, options, variants, specs, photos }` of one product. |
-| `setOptions(productId, options: OptionInput[]): Variant[]` | Writes the options and values, matched by name, and makes one variant for each combination that has none. Removing a value deletes the variants that have it. Adding an option gives every existing variant the new option's first value. Removing an option keeps one variant for each remaining combination. |
-| `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none, and returns `{ detail: ProductDetail \| null, lost: string[] }`. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. |
-| `saveVariant(input: VariantInput): Variant` | Sets a variant's SKU, price, compare-at price and weight. |
-| `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | The options, variants and specs of one product, and one variant. |
-| `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. |
-| `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. |
-| `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
-| `listCollections()`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)` | Every collection, and one collection: by id, by `handle`, and the first a product is in. |
-| `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize)` | The ids of a collection's products, and `{ collections, members, total, page, pageSize }`. |
-| `removeCollection(id): void` | Deletes the collection and keeps its products. |
-| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded, with no resize and no size limit. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
-| `reorderPhotos(productId, photoIds)`, `setPhotoAlt(photoId, alt)`, `setPhotoOptionValue(photoId, optionValueId \| null)`, `removePhoto(photoId)` | Changes to a product's photos. |
-| `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
-| `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }`. |
-| `productCards(filter?: CardFilter): CardPage` | `{ cards, total, facets }`: the cards of active products, how many match, and the filters to offer. A product matches when one of its variants has a chosen value of every option in `optionValues` and a price from `minPriceCents` to `maxPriceCents`. |
-| `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. |
-| `variantsById(variantIds): VariantSummary[]` | Each variant with `variantId`, `productId`, `productTitle`, `handle`, `variantTitle`, `sku`, `priceCents`, `compareAtCents`, `weightGrams`, `active`, and `photoId`, `photoVersion`, `photoWidth`, `photoHeight` and `photoAlt`, each null with no photo. It returns variants of products in any status, so a cart checks `active`, and it leaves out an id that is no variant. |
-| `allVariants(): VariantSummary[]` | Every variant of every product, in any status. |
-| `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, in any status. Never more than 1000 ids. An empty query finds none. |
-| `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page's query string and write it back. |
-| `imageSize(type, data)`, `sniffPhotoType(data)` | The size and kind of a picture file, read from its header. |
+| Function | What it does | Access |
+|---|---|---|
+| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. It is a draft, which no store page and no card shows, unless `status` says active. | the caller authorizes |
+| `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product in any status, or `NotFoundError`. The caller checks `status` before it shows a shopper the product. | the caller authorizes |
+| `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. A `ProductRow` is a `Product` with `variantCount`, `priceFromCents`, `priceToCents` and `photo: CardPhoto \| null`. | the caller authorizes |
+| `countProducts(filter?: ProductFilter): number` | How many products the filter matches. | the caller authorizes |
+| `setProductStatus(id, status, at?): Product` | Sets the status. A product that becomes active for the first time is published at `at`. No function deletes a product: `ProductStatus.Archived` takes it out of the store. | the caller authorizes |
+| `productDetail(productId): ProductDetail` | `{ product, options, variants, specs, photos }` of one product. | the caller authorizes |
+| `setOptions(productId, options: OptionInput[]): Variant[]` | Writes the options and values, matched by name, and makes one variant for each combination that has none. Removing a value deletes the variants that have it. Adding an option gives every existing variant the new option's first value. Removing an option keeps one variant for each remaining combination. | the caller authorizes |
+| `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none, and returns `{ detail: ProductDetail \| null, lost: string[] }`. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. | the caller authorizes |
+| `saveVariant(input: VariantInput): Variant` | Sets a variant's SKU, price, compare-at price and weight. | the caller authorizes |
+| `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | The options, variants and specs of one product, and one variant. | the caller authorizes |
+| `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. | the caller authorizes |
+| `saveCollection(input: CollectionInput): Collection` | Adds a collection, or with `id` changes one. | the caller authorizes |
+| `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. | the caller authorizes |
+| `listCollections()`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)` | Every collection, and one collection: by id, by `handle`, and the first a product is in. | the caller authorizes |
+| `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize)` | The ids of a collection's products, and `{ collections, members, total, page, pageSize }`. | the caller authorizes |
+| `removeCollection(id): void` | Deletes the collection and keeps its products. | the caller authorizes |
+| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded, with no resize and no size limit. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. | the caller authorizes |
+| `reorderPhotos(productId, photoIds)`, `setPhotoAlt(photoId, alt)`, `setPhotoOptionValue(photoId, optionValueId \| null)`, `removePhoto(photoId)` | Changes to a product's photos. | the caller authorizes |
+| `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. | the caller authorizes |
+| `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }`. | the caller authorizes |
+| `productCards(filter?: CardFilter): CardPage` | `{ cards, total, facets }`: the cards of active products, how many match, and the filters to offer. A product matches when one of its variants has a chosen value of every option in `optionValues` and a price from `minPriceCents` to `maxPriceCents`. | the caller authorizes |
+| `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. | the caller authorizes |
+| `variantsById(variantIds): VariantSummary[]` | Each variant with `variantId`, `productId`, `productTitle`, `handle`, `variantTitle`, `sku`, `priceCents`, `compareAtCents`, `weightGrams`, `active`, and `photoId`, `photoVersion`, `photoWidth`, `photoHeight` and `photoAlt`, each null with no photo. It returns variants of products in any status, so a cart checks `active`, and it leaves out an id that is no variant. | the caller authorizes |
+| `allVariants(): VariantSummary[]` | Every variant of every product, in any status. | the caller authorizes |
+| `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, in any status. Never more than 1000 ids. An empty query finds none. | the caller authorizes |
+| `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page's query string and write it back. | reads no stored data |
+| `imageSize(type, data)`, `sniffPhotoType(data)` | The size and kind of a picture file, read from its header. | reads no stored data |
 
 Each field of an input is optional unless the table says it is required.
 A field left out keeps its value.
