@@ -981,6 +981,19 @@ function checkCompareAt(priceCents: number, compareAtCents: number | null): void
 export function saveVariant(input: VariantInput): Variant {
   return db.tx(() => {
     const before = findVariant(input.id);
+
+    // Writing a variant's SKU writes its product's row too, for the search
+    // text. The product's row is locked first, as setOptions locks it, so
+    // every writer of a product's variants takes the product and then the
+    // variants. With the variant first, two saves of the variants grid of
+    // one product would each wait for the other.
+    db.query`
+      select id
+      from storeCatalog.products
+      where id = ${before.productId}
+      for no key update
+    `;
+
     const sku = (input.sku ?? before.sku).trim();
     const priceCents = input.priceCents ?? before.priceCents;
     const weightGrams = input.weightGrams ?? before.weightGrams;
