@@ -34,15 +34,16 @@
     gap: var(--space-2);
   }
 
-  /* A value written as text, such as a size. Picked, its hairline takes the
-     ink color: nothing changes size. */
+  /* A value written as text, such as a size. Its corners are the theme's
+     corners of a control, so it is a pill where the buttons beside it are
+     pills. Picked, its hairline takes the ink color: nothing changes size. */
   .store-catalog-option-value {
     position: relative;
     min-width: var(--space-12);
     height: var(--control-height);
     padding: 0 var(--space-4);
     border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-control);
     background: var(--bg);
     box-shadow: none;
     color: var(--ink);
