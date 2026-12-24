@@ -13,29 +13,21 @@
     min-width: 0;
   }
 
-  .store-catalog-collections-title {
-    display: block;
-    color: var(--ink);
-    font-weight: var(--weight-medium);
+  /* A hairline between two collections of the list. */
+  .store-catalog-collections-row + .store-catalog-collections-row {
+    border-top-color: var(--rule-soft, var(--rule));
+    border-radius: 0;
   }
 
-  /* The collection's address in the store, under its title. */
-  .store-catalog-collections-handle {
+  /* How many products a collection holds, written quietly before the
+     row's buttons, with room for a count of three digits. */
+  .store-catalog-collections-count {
+    min-width: 5.5rem;
     color: var(--ink-soft);
     font-size: var(--text-sm);
-    text-decoration: none;
-    overflow-wrap: anywhere;
-  }
-
-  .store-catalog-collections-handle:hover {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-
-  .store-catalog-collections-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
   }
 
   .store-catalog-collections-products {

@@ -12,9 +12,9 @@ import { Field } from "@elements/ui/field";
 import { FormSection } from "@elements/ui/form-section";
 import { Icon } from "@elements/ui/icon";
 import { Input } from "@elements/ui/input";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@elements/ui/item";
 import { NativeSelect } from "@elements/ui/native-select";
 import { PageHeader } from "@elements/ui/page-header";
-import { Table, TableCell, TableHead } from "@elements/ui/table";
 import { TableFrame } from "@elements/ui/table-frame";
 import { Textarea } from "@elements/ui/textarea";
 import { Collection, ProductStatus, statusName } from "../../models";
@@ -361,54 +361,38 @@ function onDelete(event: MouseEvent, removal: Removal, shown: Shown, form: Colle
         emptyTitle="No collections yet"
         emptyDescription="Add one with the form, then pick its products."
       >
-        <Table label="Collections">
-          <table>
-            <thead>
-              <tr>
-                <TableHead>Collection</TableHead>
-                <TableHead align="end">Products</TableHead>
-                <TableHead align="end">
-                  <span class="sr-only">Actions</span>
-                </TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              <tr e:for={collection of shown.collections}>
-                <TableCell wrap>
-                  <span class="store-catalog-collections-title">{collection.title}</span>
-                  <a
-                    class="store-catalog-collections-handle"
-                    href={links.storeCollection?.(collection.handle)}
-                  >
-                    {links.storeCollection?.(collection.handle) ?? collection.handle}
-                  </a>
-                </TableCell>
-                <TableCell align="end">{collection.productCount}</TableCell>
-                <TableCell align="end">
-                  <div class="store-catalog-collections-actions">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Edit ${collection.title}`}
-                      onclick={() => onEdit(form, collection, shown, data)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon
-                      label={`Delete ${collection.title}`}
-                      onclick={() => onAskDelete(removal, collection)}
-                    >
-                      <Icon name="trash" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </tr>
-            </tbody>
-          </table>
-        </Table>
+        <ItemGroup label="Collections">
+          <Item e:for={collection of shown.collections} size="sm" class="store-catalog-collections-row">
+            <ItemContent>
+              <ItemTitle>{collection.title}</ItemTitle>
+              <ItemDescription>
+                <a href={links.storeCollection?.(collection.handle)}>
+                  {links.storeCollection?.(collection.handle) ?? collection.handle}
+                </a>
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <span class="store-catalog-collections-count">{productsText(collection.productCount)}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Edit ${collection.title}`}
+                onclick={() => onEdit(form, collection, shown, data)}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon
+                label={`Delete ${collection.title}`}
+                onclick={() => onAskDelete(removal, collection)}
+              >
+                <Icon name="trash" />
+              </Button>
+            </ItemActions>
+          </Item>
+        </ItemGroup>
       </TableFrame>
 
       <Card>
