@@ -3,10 +3,13 @@
   description: "The product catalog for an online store. Products have options, variants, photos and collections, with search, store pages and a product editor for the merchant.",
   keywords: ["e-commerce", "ecommerce", "storefront", "items", "listings", "categories", "sell online"],
   version: "0.1.0",
+  engines: {
+    elements: ">=0.39.0-0",
+  },
 
   package: {
     peerDependencies: {
-      "@elements/app": ">=0.34.0",
+      "@elements/app": ">=0.35.0",
       "@elements/ui": ">=0.30.0",
     },
 
