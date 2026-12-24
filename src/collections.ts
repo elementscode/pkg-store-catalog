@@ -197,7 +197,9 @@ export function setCollectionProducts(collectionId: string, productIds: string[]
     `;
 
     // One statement for every product: unnest numbers the ids in order
-    // from 1, and a position counts from 0.
+    // from 1, and a position counts from 0. The rows are written in the
+    // order of the product ids, so two calls with the same products in
+    // opposite orders do not each hold a row the other waits for.
     db.query`
       insert into storeCatalog.collectionProducts (
         collectionId,
@@ -209,6 +211,7 @@ export function setCollectionProducts(collectionId: string, productIds: string[]
         listed.productId,
         listed.place - 1
       from unnest(${ordered}::uuid[]) with ordinality as listed (productId, place)
+      order by listed.productId
     `;
   });
 }

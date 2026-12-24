@@ -153,13 +153,19 @@ export function reorderPhotos(productId: string, photoIds: string[]): Photo[] {
   return db.tx(() => {
     const rest = listPhotos(productId).filter((photo) => !photoIds.includes(photo.id));
     const ordered = [...photoIds, ...rest.map((photo) => photo.id)];
+    const places = ordered.map((photoId, position) => ({ photoId, position }));
 
-    for (const [position, photoId] of ordered.entries()) {
+    // The rows are written in the order of their ids, not of their places:
+    // two calls that put the same photos in opposite orders would otherwise
+    // each hold a row the other waits for.
+    places.sort((a, b) => (a.photoId < b.photoId ? -1 : a.photoId > b.photoId ? 1 : 0));
+
+    for (const place of places) {
       db.query`
         update storeCatalog.photos
-        set position = ${position}
+        set position = ${place.position}
         where
-          id = ${photoId}
+          id = ${place.photoId}
           and productId = ${productId}
       `;
     }
