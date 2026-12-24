@@ -1,4 +1,4 @@
-import { ForbiddenError, session } from "@elements/app";
+import { AuthError, ForbiddenError, session } from "@elements/app";
 import { StoreCatalogAction } from "./models";
 
 /**
@@ -89,9 +89,11 @@ export function authorize(action: StoreCatalogAction): void {
 
 /** @server */
 export async function authorizeAsync(action: StoreCatalogAction): Promise<void> {
-  // Nobody is signed in: the package refuses, and the hook is not asked.
+  // Nobody is signed in: the package refuses with the error a missing
+  // sign-in gives, so an app's sign-in redirect answers it, and the hook is
+  // not asked.
   if (!PUBLIC_ACTIONS.includes(action) && !session.isLoggedIn()) {
-    throw new ForbiddenError();
+    throw new AuthError();
   }
 
   if (!hooks.authorize) {

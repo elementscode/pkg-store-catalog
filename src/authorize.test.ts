@@ -126,7 +126,8 @@ function rowCount(): number {
 }
 
 /* Calls every guarded function and returns the names of those that were
-   not refused with a ForbiddenError. */
+   not refused: with a ForbiddenError, or with an AuthError when nobody is
+   signed in. */
 async function notRefused(): Promise<string[]> {
   const allowed: string[] = [];
 
@@ -137,7 +138,7 @@ async function notRefused(): Promise<string[]> {
       try {
         await call();
       } catch (error) {
-        refused = error instanceof ForbiddenError;
+        refused = error instanceof ForbiddenError || error instanceof AuthError;
       }
 
       if (!refused) {
@@ -320,8 +321,7 @@ test("authorize", () => {
           error = thrown;
         }
 
-        assert(error instanceof ForbiddenError, `${name} threw ${error}`);
-        equal((error as Error).message, "");
+        assert(error instanceof AuthError, `${name} threw ${error}`);
       }
     }
 
