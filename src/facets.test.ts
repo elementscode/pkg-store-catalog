@@ -45,6 +45,8 @@ function row(name: string, value: string, position: number, count: number = 1): 
 test("facets", () => {
   test("a value is placed on its scale: a number with a unit, a letter size or a word", () => {
     equal(scaleOf("5.5 qt"), { kind: ScaleKind.Measure, unit: "qt", amount: 5.5 });
+    equal(scaleOf("5 constructor"), { kind: ScaleKind.Measure, unit: "constructor", amount: 5 });
+    equal(scaleOf(`1${" ".repeat(200000)}!`).kind, ScaleKind.Word);
     equal(scaleOf("10in"), { kind: ScaleKind.Measure, unit: "in", amount: 10 });
     equal(scaleOf("10 inches"), { kind: ScaleKind.Measure, unit: "in", amount: 10 });
     equal(scaleOf("12 Oz"), { kind: ScaleKind.Measure, unit: "oz", amount: 12 });

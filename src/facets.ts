@@ -113,7 +113,10 @@ export function scaleOf(value: string): Scaled {
 
   const numbers = measure[1].split(/[x×]/).map((each) => Number(each));
   const written = measure[2].replace(/\.$/, "");
-  const unit = UNITS[written] ?? written;
+
+  // The written unit is a person's text, so only a unit the table itself
+  // lists is looked up: "constructor" is a word, not a member of every object.
+  const unit = Object.hasOwn(UNITS, written) ? UNITS[written] : written;
 
   // "13 x 9 in" is compared with other two-sided sizes, by its area.
   return {
