@@ -1,15 +1,18 @@
 @layer reset, tokens, base, components, templates, utilities, overrides;
 
 @layer templates {
-  /* The grid of variants and the photos take the whole width of the card.
-     The specs take more than a column of fields, for two inputs and three
-     buttons on a line. */
-  .form-section.store-catalog-product-editor-full {
-    --form-section-fields: 100%;
+  /* The page is one column in the middle of the page, as wide as the page
+     of an invoice, and the fields of every card are as wide as the card.
+     The class is written twice so the second rule holds whichever of the
+     two stylesheets the browser reads last. */
+  .store-catalog-product-editor {
+    width: 100%;
+    max-width: 52rem;
+    margin-inline: auto;
   }
 
-  .form-section.store-catalog-product-editor-roomy {
-    --form-section-fields: var(--container-2xl);
+  .store-catalog-product-editor.store-catalog-product-editor :is(.form-section, .form-footer) {
+    --form-section-fields: 100%;
   }
 
   /* What a dialog says when the server refuses. The line is kept empty. */
