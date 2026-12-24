@@ -3,7 +3,9 @@
 The products a store sells: products with options, variants, specs, photos
 and collections, a search over them, the store's product, collection and
 search pages, the merchant's pages that edit them, and a route that serves
-the photos. The package needs no other package.
+the photos.
+
+Its page: https://elements.dev/packages/@elements/store-catalog
 
 ## Integration
 
