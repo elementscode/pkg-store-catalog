@@ -9,7 +9,7 @@ import {
 } from "./collections";
 import { OptionInput } from "./models";
 import { countProducts, doomedVariants, findProduct, listOptions, listVariants, setOptions } from "./products";
-import { deleteCollection, editCollection, editOptions } from "./rpc";
+import { deleteCollection, editCollection, editOptions, editProduct } from "./rpc";
 import { NO_ID, SIZE_AND_COLOR, allowAll, makePot, makeProduct, unique } from "./test-catalog";
 
 /* The pot's options with the 5.5 qt size taken away. */
@@ -35,6 +35,21 @@ function prices(productId: string): Record<string, number> {
 }
 
 test("the product editor's saves", () => {
+  test("editProduct reads the editor's fields and no other member of the browser's object", () => {
+    allowAll();
+
+    const past = new Date("2001-02-03T00:00:00Z");
+    const sent = { title: `Dated ${unique()}`, vendor: "Kiln", at: past, publishedAt: past, id: undefined };
+    const created = editProduct(sent as unknown as Parameters<typeof editProduct>[0]);
+    const changed = editProduct({ id: created.id, description: "Glazed." });
+
+    assert(created.createdAt.getTime() > past.getTime() + 1000, "the product is dated now, not when the browser said");
+    equal(created.vendor, "Kiln");
+    equal(changed.vendor, "Kiln");
+    equal(changed.title, created.title);
+    equal(changed.description, "Glazed.");
+  });
+
   test("saving options also saves the edits typed into variants that stay", () => {
     allowAll();
 

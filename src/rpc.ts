@@ -78,11 +78,29 @@ export function shopCards(filter: CardFilter): CardPage {
   return productCards({ ...bounded, limit: bounded.limit ?? MOST_CARDS });
 }
 
-/** @rpc */
+/**
+ * Adds a product, or with an id changes one, from the product editor. Only
+ * the fields the editor has are read from the browser's object. `at`, the
+ * date a seed gives a product of the past, is not one of them.
+ *
+ * @rpc
+ */
 export function editProduct(input: ProductInput): Product {
   authorize(StoreCatalogAction.ManageProducts);
 
-  return saveProduct(input);
+  return saveProduct({
+    id: input.id,
+    title: input.title,
+    handle: input.handle,
+    description: input.description,
+    vendor: input.vendor,
+    productType: input.productType,
+    status: input.status,
+    priceCents: input.priceCents,
+    compareAtCents: input.compareAtCents,
+    weightGrams: input.weightGrams,
+    sku: input.sku,
+  });
 }
 
 /**
