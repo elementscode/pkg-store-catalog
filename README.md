@@ -54,6 +54,7 @@ export default function route(req: Request, res: Response) {
 ```
 
 ```ehtml app/pages/products/template.ehtml
+import "#app/shared/styles/page.css";
 import type { ProductsData } from "@elements/store-catalog/pages/products";
 import { Products } from "@elements/store-catalog/pages/products/template";
 
