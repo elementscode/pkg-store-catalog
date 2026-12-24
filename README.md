@@ -272,7 +272,7 @@ interface AddDetail {
 A listener that adds the variant to a cart passes its promise to
 `waitUntil`. The button reads "Adding" until every promise passed has
 settled, and then the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to
-your bag." or the message of the error a promise rejected with.
+your cart." or the message of the error a promise rejected with.
 
 ## Pages
 

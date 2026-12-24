@@ -78,7 +78,7 @@ function addText(data: ProductData, pick: Pick): string {
     return "Sold out";
   }
 
-  return "Add to bag";
+  return "Add to cart";
 }
 
 function stockClass(data: ProductData, pick: Pick): string {
@@ -97,20 +97,20 @@ function stockClass(data: ProductData, pick: Pick): string {
 function addedNote(data: ProductData, variant: Variant, quantity: number): string {
   const name = variant.title === "" ? data.product.title : `${data.product.title}, ${variant.title}`;
 
-  return `Added ${quantity} of ${name} to your bag.`;
+  return `Added ${quantity} of ${name} to your cart.`;
 }
 
 function refusalText(reason: unknown): string {
   const message = reason instanceof Error ? reason.message : "";
 
-  return message === "" ? "This could not be added to your bag. Try again." : message;
+  return message === "" ? "This could not be added to your cart. Try again." : message;
 }
 
 /* Dispatches the add event from the button with the picked variant, and
    waits for the promises its listeners pass to waitUntil. The button reads
    "Adding" until they settle, and a refusal is written under the button.
    However the add ends, a lost connection included, the button reads "Add
-   to bag" again. */
+   to cart" again. */
 async function onAdd(data: ProductData, pick: Pick, button: EventTarget | null): Promise<void> {
   const variant = picked(data, pick);
   const quantity = Math.min(Math.max(1, Math.floor(pick.quantity ?? 1)), mostOf(data, pick));

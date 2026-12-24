@@ -315,7 +315,7 @@ test("store pages", () => {
     assert(page.includes("$148</s>"), "its compare-at price is struck through");
     assert(page.includes("Only 2 left"), "the stock of the picked variant");
     assert(page.includes("Moss, sold out"), "a sold out value says so");
-    assert(page.includes("Add to bag"), "the add button");
+    assert(page.includes("Add to cart"), "the add button");
     assert(page.includes("alt='The pot on a shelf'"), "the first photo that is not another color's");
     assert(page.includes("width='800'") && page.includes("height='1000'"), "the photo states its size");
     assert(page.includes("<p>Cast iron.</p>") && page.includes("<p>Made to last.</p>"), "the description");
@@ -347,7 +347,7 @@ test("store pages", () => {
     const page = new Product({ data: productLoad(request({ handle: mug.handle }), RESPONSE), links: SHOP_LINKS }).toHtml();
 
     assert(page.includes("Sold out"), "the button and the stock line say sold out");
-    assert(!page.includes("Add to bag"), "the add label is not shown");
+    assert(!page.includes("Add to cart"), "the add label is not shown");
     assert(!page.includes("store-catalog-option-values"), "a product with no options has no picker");
   });
 
