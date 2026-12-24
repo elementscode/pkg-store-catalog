@@ -227,7 +227,7 @@ test("store pages", () => {
     configure({ currency: "USD", lowStockAt: 3 }, {
       authorize: () => true,
       availability: (ids) => {
-        return { [ids[0]]: 0, [ids[1]]: 2 };
+        return { [ids[0]]: 0, [ids[1]]: 2, [ids[2]]: 4137 };
       },
     });
 
@@ -236,12 +236,17 @@ test("store pages", () => {
     equal(data.title, pot.product.title);
     equal(data.lowStockAt, 3);
     equal(data.variants.length, 4);
+
+    // The page carries a count only for a variant that is sold out or low.
+    // A variant with 4,137 left is in stock, and its count is not sent.
     equal(data.availability, {
       [variants[0].id]: 0,
       [variants[1].id]: 2,
       [variants[2].id]: null,
       [variants[3].id]: null,
     });
+    assert(!JSON.stringify(data).includes("4137"), "the count of a variant in stock is not in the page's data");
+    equal(stockOf(data, data.variants[2]), ValueStock.InStock);
     equal(data.collection?.id, collection.id);
     equal(data.related.map((card) => card.id), [mug.id]);
     equal(data.specs.map((spec) => spec.name), ["Material"]);
@@ -271,13 +276,13 @@ test("store pages", () => {
       availability: async (ids) => {
         await Promise.resolve();
 
-        return { [ids[3]]: 7 };
+        return { [ids[3]]: 4 };
       },
     });
 
     const data = await productLoad(request({ handle: pot.product.handle }), RESPONSE);
 
-    equal(data.availability[data.variants[3].id], 7);
+    equal(data.availability[data.variants[3].id], 4);
     equal(data.availability[data.variants[0].id], null);
   });
 

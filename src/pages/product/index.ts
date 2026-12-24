@@ -17,8 +17,11 @@ import {
 import { findProductByHandle, productDetail } from "../../products";
 
 /**
- * What a product's page shows. availability is how many of each variant can
- * be bought, by variant id, with null for a variant nothing counts.
+ * What a product's page shows. availability is how many of each variant are
+ * left, by variant id, for a variant that is sold out or low: 0 up to
+ * lowStockAt. It is null for a variant with more left than that, and for a
+ * variant nothing counts, so the page never carries the stock of a variant
+ * that is in stock.
  * collection is the first collection the product is in, for the trail above
  * the title, and related are other products of it. variantId is the
  * variant the address names with `?variant=`, which the page starts on, or
@@ -47,6 +50,26 @@ export interface ProductData {
  */
 export interface ProductLinks extends CardLinks {
   collection: ((handle: string) => string) | null;
+}
+
+/*
+ * The counts the page draws, and no other. The page writes a number only
+ * for a variant that is low, "Only 2 left", and shows a variant with 0 as
+ * sold out. A variant with more than lowStockAt left is in stock, and its
+ * count stays on the server: it is null here, as for a variant nothing
+ * counts.
+ */
+function shownAvailability(
+  counts: Record<string, number | null>,
+  lowStockAt: number,
+): Record<string, number | null> {
+  const shown: Record<string, number | null> = {};
+
+  for (const [variantId, count] of Object.entries(counts)) {
+    shown[variantId] = count !== null && count <= lowStockAt ? Math.max(count, 0) : null;
+  }
+
+  return shown;
 }
 
 /**
@@ -79,7 +102,10 @@ export default function load(req: Request, res: Response): ProductData {
     variantId: named?.id ?? null,
     specs: detail.specs,
     photos: detail.photos,
-    availability: availabilityOf(detail.variants.map((variant) => variant.id)),
+    availability: shownAvailability(
+      availabilityOf(detail.variants.map((variant) => variant.id)),
+      options.lowStockAt,
+    ),
     collection: firstCollectionOf(product.id) ?? null,
     related: relatedCards(product.id, 4),
   };
