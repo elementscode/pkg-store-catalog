@@ -22,16 +22,34 @@ No key has to be set. Configuration lists the two optional keys.
 ### Setup
 
 ```ts setup/packages.ts
+import * as auth from "@elements/auth";
 import * as storeCatalog from "@elements/store-catalog";
+import { StoreCatalogAction } from "@elements/store-catalog/models";
 
 storeCatalog.configure({}, {
-  authorize: () => true,
+  authorize: (action) => {
+    switch (action) {
+      case StoreCatalogAction.Shop:
+        return true;
+
+      case StoreCatalogAction.Read:
+      case StoreCatalogAction.ManageProducts:
+      case StoreCatalogAction.ManageCollections:
+        auth.requireRoles(["staff"]);
+
+        return true;
+
+      default:
+        return false;
+    }
+  },
 });
 ```
 
-`authorize` is required, and `() => true` allows every visitor. An app with
-sign-in keeps `StoreCatalogAction.Shop` open to signed-out shoppers:
-`(action) => action === StoreCatalogAction.Shop || session.isLoggedIn()`.
+`authorize` is required. `Shop` is the store's pages, cards and photos,
+which this hook opens to a shopper with no account. The other three actions
+need a user who holds the `staff` role, and the package refuses them for a
+person who is not signed in before it asks the hook.
 
 ### Routes
 
