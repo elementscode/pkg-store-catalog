@@ -15,10 +15,6 @@ const STATUS_OPTIONS = [
   ...PRODUCT_STATUSES.map((status) => ({ value: status as string, label: statusName(status) })),
 ];
 
-/* The link to the list with no search and no status: the page's own
-   address with an empty query. */
-const CLEARED = "?";
-
 function isFiltered(data: ProductsData): boolean {
   return data.query !== "" || data.status !== "";
 }
@@ -118,7 +114,7 @@ function price(row: ProductRow, currency: string): string {
         <Button slot="actions" type="submit">Filter</Button>
       </ToolbarForm>
 
-      <ButtonLink e:if={isFiltered(data)} slot="empty" href={CLEARED}>Clear the filters</ButtonLink>
+      <ButtonLink e:if={isFiltered(data)} slot="empty" href="?">Clear the filters</ButtonLink>
       <ButtonLink e:else slot="empty" href={links.newProduct} variant="primary">Add product</ButtonLink>
 
       <Table label="Products">
