@@ -54,14 +54,12 @@ export default function route(req: Request, res: Response) {
 ```
 
 ```ehtml app/pages/products/template.ehtml
-import "#app/shared/styles/page.css";
+import "./style.css";
 import type { ProductsData } from "@elements/store-catalog/pages/products";
 import { Products } from "@elements/store-catalog/pages/products/template";
 
 <html lang="en" (data: ProductsData)>
-  <head>
-    <title>{data.title}</title>
-  </head>
+  <head><title>{data.title}</title></head>
   <body>
     <Products
       {data}
@@ -76,7 +74,11 @@ import { Products } from "@elements/store-catalog/pages/products/template";
 </html>
 ```
 
-Every page has the same two files. `load` is the default export of
+```css app/pages/products/style.css
+@import "#app/shared/styles/page.css";
+```
+
+Every page has the same three files. `load` is the default export of
 `@elements/store-catalog/pages/<folder>`, which also exports the data type,
 and `<folder>/template` exports the tag. The tag is the folder's name in
 Pascal case and the data type adds `Data`: `<ProductEditor>` and
