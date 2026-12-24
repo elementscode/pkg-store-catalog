@@ -35,7 +35,7 @@ function matches(query: string): Sql {
 /* The products a shopper is looking at, before the filters of the panel:
    active products of the collection, the search and the list of ids. */
 function baseConditions(filter: CardFilter): Sql {
-  const conditions: Sql[] = [sql`p.status = ${ProductStatus.Active}::storeCatalog.productStatus`];
+  const conditions: Sql[] = [sql`p.status = ${ProductStatus.Active}`];
   const query = (filter.query ?? "").trim();
 
   if (filter.collectionHandle) {

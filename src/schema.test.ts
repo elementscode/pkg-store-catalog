@@ -1,5 +1,5 @@
 import { test, assert, equal, throws, db } from "@elements/app";
-import { PHOTO_TYPES, PRODUCT_STATUSES, PhotoType } from "./models";
+import { PHOTO_TYPES, PRODUCT_STATUSES, PhotoType, ProductStatus } from "./models";
 import { listOptions, saveProduct, setSpecs } from "./products";
 import { allowAll, makePhoto, makePot, makeProduct, png, unique } from "./test-catalog";
 
@@ -24,7 +24,73 @@ function refusal(run: () => unknown): string {
   return throws(run).message;
 }
 
+/*
+ * Each column that holds one of a list of values: the column, its check
+ * constraint under the name Postgres stores, which is the migration's name
+ * in snake_case, and the TypeScript enum that is the list.
+ */
+const VALUE_COLUMNS = [
+  {
+    column: "storeCatalog.products.status",
+    constraint: "products_status_check",
+    values: Object.values(ProductStatus) as string[],
+  },
+  {
+    column: "storeCatalog.photos.contentType",
+    constraint: "photos_content_type_check",
+    values: Object.values(PhotoType) as string[],
+  },
+];
+
+/*
+ * The values each check constraint of the package's tables allows, by the
+ * constraint's stored name, in the order the migration lists them. The
+ * tables are named in the query, because Elements converts a name written
+ * in the SQL and passes a ${} value as it is.
+ */
+function allowedValues(): Record<string, string[]> {
+  const rows = db.query<{ name: string; definition: string }>`
+    select
+      held.conname as name,
+      pg_get_constraintdef(held.oid) as definition
+    from pg_constraint as held
+    where
+      held.contype = 'c'
+      and held.conrelid in (
+        'storeCatalog.products'::regclass,
+        'storeCatalog.photos'::regclass
+      )
+  `.all();
+
+  const allowed: Record<string, string[]> = {};
+
+  for (const row of rows) {
+    allowed[row.name] = [...row.definition.matchAll(/'((?:[^']|'')*)'::text/g)].map((found) => found[1]);
+  }
+
+  return allowed;
+}
+
 test("schema", () => {
+  test("each check constraint allows exactly the values of its TypeScript enum", () => {
+    const constraints = allowedValues();
+
+    for (const each of VALUE_COLUMNS) {
+      const allowed = constraints[each.constraint] ?? [];
+      const where = `${each.column} (${each.constraint})`;
+
+      for (const value of each.values) {
+        equal(allowed.includes(value), true, `${where} does not allow "${value}", a value of the enum`);
+      }
+
+      for (const value of allowed) {
+        equal(each.values.includes(value), true, `${where} allows "${value}", which the enum does not have`);
+      }
+
+      equal(allowed, each.values, `${where} lists its values in another order than the enum`);
+    }
+  });
+
   test("every product status is stored and read back as its label", () => {
     allowAll();
 
@@ -61,7 +127,7 @@ test("schema", () => {
           height
         ) values (
           ${product.id},
-          ${type}::storeCatalog.photoType,
+          ${type},
           10,
           10
         )

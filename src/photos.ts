@@ -115,7 +115,7 @@ export function addPhoto(input: PhotoInput): Photo {
         ${input.productId},
         ${input.variantId ?? null},
         ${input.optionValueId ?? null},
-        ${contentType}::storeCatalog.photoType,
+        ${contentType},
         ${stored.width},
         ${stored.height},
         ${(input.alt ?? "").trim()},

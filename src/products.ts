@@ -158,7 +158,7 @@ function productConditions(filter: ProductFilter): Sql {
 
   if (filter.status) {
     checkStatus(filter.status);
-    conditions.push(sql`p.status = ${filter.status}::storeCatalog.productStatus`);
+    conditions.push(sql`p.status = ${filter.status}`);
   }
 
   if (query !== "") {
@@ -333,7 +333,7 @@ function createProduct(input: ProductInput): Product {
       ${input.description ?? ""},
       ${textOrNull(input.vendor)},
       ${textOrNull(input.productType)},
-      ${status}::storeCatalog.productStatus,
+      ${status},
       ${status === ProductStatus.Active ? at : null}
     )
     returning id
@@ -390,7 +390,7 @@ function changeProduct(id: string, input: ProductInput): Product {
       description = ${input.description ?? before.description},
       vendor = ${input.vendor === undefined ? before.vendor : textOrNull(input.vendor)},
       productType = ${input.productType === undefined ? before.productType : textOrNull(input.productType)},
-      status = ${status}::storeCatalog.productStatus,
+      status = ${status},
       publishedAt = ${publishedAt}
     where id = ${id}
   `;

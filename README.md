@@ -292,12 +292,12 @@ Schema `storeCatalog`. Money is an integer count of cents in `bigint`.
 | `photos` | `productId`, `variantId` (null), `optionValueId` (null), `contentType`, `width`, `height`, `alt`, `position`. A trigger refuses a variant or an option value of another product. |
 | `photoData` | `photoId`, `data`, and `byteSize` and `hash` (SHA-256), which Postgres computes from `data` |
 
-## Enums
+## Values
 
-| Postgres type | TypeScript enum | Values |
+| Column | TypeScript enum | Values |
 |---|---|---|
-| `storeCatalog.productStatus` | `ProductStatus` | `draft`, `active`, `archived` |
-| `storeCatalog.photoType` | `PhotoType` | `image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`, `image/gif` |
+| `products.status` | `ProductStatus` | `draft`, `active`, `archived` |
+| `photos.contentType` | `PhotoType` | `image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`, `image/gif` |
 
 `CardSort` (`featured`, `newest`, `priceAsc`, `priceDesc`) and `ValueStock`
 (`inStock`, `low`, `soldOut`) are TypeScript enums with no column.

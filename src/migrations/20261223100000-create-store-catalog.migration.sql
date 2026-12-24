@@ -15,33 +15,6 @@
 
 create schema if not exists storeCatalog;
 
--- draft is a product a merchant is still writing. active is on sale and
--- shown in the store. archived is no longer sold and is kept for the orders
--- that name it.
-do $$
-begin
-  create type storeCatalog.productStatus as enum ('draft', 'active', 'archived');
-exception
-  when duplicate_object then null;
-end;
-$$;
-
--- The kinds of picture file a photo can be. The label is the content type
--- the photo is served with.
-do $$
-begin
-  create type storeCatalog.photoType as enum (
-    'image/svg+xml',
-    'image/png',
-    'image/jpeg',
-    'image/webp',
-    'image/gif'
-  );
-exception
-  when duplicate_object then null;
-end;
-$$;
-
 create or replace function storeCatalog.touchUpdatedAt()
 returns trigger
 language plpgsql
@@ -65,7 +38,14 @@ create table if not exists storeCatalog.products (
   description text not null default '',
   vendor text,
   productType text,
-  status storeCatalog.productStatus not null default 'draft',
+
+  -- draft is a product a merchant is still writing. active is on sale and
+  -- shown in the store. archived is no longer sold and is kept for the
+  -- orders that name it. The list is the values of ProductStatus in
+  -- src/models.ts.
+  status text not null default 'draft' constraint productsStatusCheck check (
+    status in ('draft', 'active', 'archived')
+  ),
 
   -- When the product first went on sale. Null for a product that never has.
   publishedAt timestamptz,
@@ -314,7 +294,13 @@ create table if not exists storeCatalog.photos (
   productId uuid not null references storeCatalog.products (id) on delete cascade,
   variantId uuid references storeCatalog.variants (id) on delete set null,
   optionValueId uuid references storeCatalog.optionValues (id) on delete set null,
-  contentType storeCatalog.photoType not null,
+
+  -- The kinds of picture file a photo can be. The value is the content type
+  -- the photo is served with. The list is the values of PhotoType in
+  -- src/models.ts.
+  contentType text not null constraint photosContentTypeCheck check (
+    contentType in ('image/svg+xml', 'image/png', 'image/jpeg', 'image/webp', 'image/gif')
+  ),
 
   -- The size of the picture in pixels, read from the file when it is added.
   -- A page reserves the picture's space from them before it loads.
