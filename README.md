@@ -123,8 +123,8 @@ import { ProductEditor } from "@elements/store-catalog/pages/product-editor/temp
 ```
 
 The other four pages have the same two files, and `product`, `collections`
-and `collection` each replace a `null` above. A new product is a draft, and the store's `product` page shows it once its
-status in the editor is Active.
+and `collection` each replace a `null` above. A new product is a draft, and
+the store's `product` page shows it once its status in the editor is Active.
 
 | Page | Route line | `links` | Replaces |
 |---|---|---|---|
@@ -171,91 +171,20 @@ search, and `allVariants()` for every variant.
 The store scaffold shows this package in a full app:
 `apps/store/setup/packages.ts` and `apps/store/app/pages/b/products`.
 
-## Tables
-
-Schema `storeCatalog`, one migration. Money is an integer count of cents in
-`bigint`. Every id is a UUID.
-
-| Table | Columns |
-|---|---|
-| `products` | `title`, `handle` (unique), `description`, `vendor`, `productType`, `status`, `publishedAt`, `search` |
-| `options` | `productId`, `name`, `position` (0 to 2, unique in a product, so a product has at most three) |
-| `optionValues` | `optionId`, `value`, `swatch` (a color such as `#5f7a52`, or null), `position` |
-| `variants` | `productId`, `sku` (unique), `priceCents`, `compareAtCents` (null, or above the price), `weightGrams`, `position` |
-| `variantOptionValues` | `variantId`, `optionValueId` |
-| `specs` | `productId`, `name`, `value`, `position` |
-| `collections` | `handle` (unique), `title`, `description`, `position` |
-| `collectionProducts` | `collectionId`, `productId`, `position` |
-| `photos` | `productId`, `variantId` (null), `optionValueId` (null), `contentType`, `width`, `height`, `alt`, `position` |
-| `photoData` | `photoId`, `data`, and `byteSize` and `hash` (SHA-256), which Postgres computes from `data` |
-
-The database enforces these rules:
-
-- A trigger on `variantOptionValues` refuses an option value of another
-  product, and a second value of the same option for one variant.
-- A trigger on `photos` refuses a variant or an option value of another
-  product.
-- An active product has a `publishedAt`.
-- Triggers rebuild `products.search`, a `tsvector` with a GIN index, from
-  the product's title, description, vendor and type, the SKU of each of its
-  variants and each of its specs.
-
-## Enums
-
-| Postgres type | TypeScript enum | Values |
-|---|---|---|
-| `storeCatalog.productStatus` | `ProductStatus` | `draft`, `active`, `archived` |
-| `storeCatalog.photoType` | `PhotoType` | `image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`, `image/gif` |
-
-`CardSort` (`featured`, `newest`, `priceAsc`, `priceDesc`) and `ValueStock`
-(`inStock`, `low`, `soldOut`) are TypeScript enums with no column.
-
-## Configuration
-
-`configure(opts?: StoreCatalogOptions, hooks?: StoreCatalogHooks): void`. An
-app that sets an option adds a `storeCatalog` section to its `config.jsoc`
-and passes `config.storeCatalog` as `opts`.
-
-| Option | Type | Default | Meaning |
-|---|---|---|---|
-| `currency` | `string` | `"USD"` | The currency every price is written in. |
-| `lowStockAt` | `number` | `5` | A variant with this many or fewer left is shown as low in stock. |
-
-## Hooks
-
-Each hook may return a promise, and the package waits for it.
-
-| Hook | Type | Meaning |
-|---|---|---|
-| `authorize` | `(action: StoreCatalogAction) => boolean \| Promise<boolean>` | Returns `true` to allow the action. No hook and any other return value refuse with `ForbiddenError`. An `AuthError` the hook throws is thrown on unchanged. |
-| `availability` | `(variantIds: string[]) => Record<string, number> \| Promise<Record<string, number>>` | How many of each variant can be bought now. A variant the answer leaves out is in stock. |
-
-## Permissions
-
-| `StoreCatalogAction` | Guards |
-|---|---|
-| `Shop` | The `collection`, `product` and `search` pages, the photo route and the `@rpc` function `shopCards`. |
-| `Read` | The `products` page. |
-| `ManageProducts` | The `product-editor` page and the `@rpc` functions `editProduct`, `editOptions`, `editVariants`, `editSpecs`, `uploadPhotos`, `orderPhotos`, `editPhoto`, `deletePhoto`. |
-| `ManageCollections` | The `collections` page and the `@rpc` functions `editCollection` and `deleteCollection`. |
-
-The functions under Exports call no hook. An app or a seed program calls
-them directly.
-
 ## Exports
 
-Server functions of `@elements/store-catalog`.
+Server functions of `@elements/store-catalog`. Every id is a UUID.
 
 | Function | What it does |
 |---|---|
-| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. `at` is when the product was added and, for an active product, when it was published, for a seed that writes past products. |
-| `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product, or `NotFoundError`. |
-| `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. |
+| `saveProduct(input: ProductInput): Product` | Adds a product, or with `id` changes one. A new product gets one variant at `priceCents`. It is a draft, which no store page and no card shows, unless `status` says active. |
+| `findProduct(id): Product`, `findProductByHandle(handle): Product` | One product in any status, or `NotFoundError`. The caller checks `status` before it shows a shopper the product. |
+| `listProducts(filter?: ProductFilter): ProductRow[]` | One page of the merchant's list, newest first, by `status` and `query`. `limit` is 50 when left out. A `ProductRow` is a `Product` with `variantCount`, `priceFromCents`, `priceToCents` and `photo: CardPhoto \| null`. |
 | `countProducts(filter?: ProductFilter): number` | How many products the filter matches on every page together. |
-| `setProductStatus(id, status, at?): Product` | Sets the status. A product that becomes active for the first time is published at `at`. |
-| `productDetail(productId): ProductDetail` | A product with its options, variants, specs and photos. |
+| `setProductStatus(id, status, at?): Product` | Sets the status. A product that becomes active for the first time is published at `at`. No function deletes a product: `ProductStatus.Archived` takes it out of the store. |
+| `productDetail(productId): ProductDetail` | `{ product, options, variants, specs, photos }` of one product. |
 | `setOptions(productId, options: OptionInput[]): Variant[]` | Writes the options and values and makes one variant for each combination that has none. Returns every variant of the product. |
-| `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. |
+| `saveOptionsAndVariants(productId, options, pending?: VariantInput[], discard = false): OptionsSave` | Writes the options and the pending variant edits, all or none, and returns `{ detail: ProductDetail \| null, lost: string[] }`. Writes nothing and names the variants in `lost` when the options would remove a variant that has a pending edit, unless `discard` is true. |
 | `saveVariant(input: VariantInput): Variant` | Sets a variant's SKU, price, compare-at price and weight. |
 | `listOptions(productId)`, `listVariants(productId)`, `findVariant(id)`, `listSpecs(productId)` | The options, variants and specs of one product, and one variant. |
 | `setSpecs(productId, specs: SpecInput[]): Spec[]` | Replaces a product's specs, in the order given. |
@@ -263,17 +192,39 @@ Server functions of `@elements/store-catalog`.
 | `setCollectionProducts(collectionId, productIds): void` | Makes the collection's products the ones given, in their order. |
 | `listCollections()`, `findCollection(id)`, `findCollectionByHandle(handle)`, `firstCollectionOf(productId)`, `collectionProductIds(collectionId)`, `collectionsPage(page, pageSize)` | `listCollections` returns every collection. `findCollection`, `findCollectionByHandle` and `firstCollectionOf` return one collection: by id, by `handle`, and the first collection a product is in. `collectionProductIds` returns the ids of a collection's products. `collectionsPage` returns `{ collections, members, total, page, pageSize }`. |
 | `removeCollection(id): void` | Deletes the collection and its list of products, and keeps the products. |
-| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded. A `Photo` has `id` and `version`, which the app's `photo` link takes. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
+| `addPhoto(input: PhotoInput): Photo` | Stores a file as uploaded: it resizes nothing and sets no limit on the file's size. Reads `width` and `height` from the file's header when they are not given. Refuses a file whose bytes are not the stated content type. |
 | `reorderPhotos(productId, photoIds)`, `setPhotoAlt(photoId, alt)`, `setPhotoOptionValue(photoId, optionValueId \| null)`, `removePhoto(photoId)` | Changes to a product's photos. |
 | `listPhotos(productId): Photo[]`, `findPhoto(photoId): Photo` | Photos without bytes. |
 | `photoBytes(photoId): PhotoBytes` | `{ contentType, data, hash }` of one photo. |
-| `productCards(filter?: CardFilter): CardPage` | The cards of active products, with `total` and `facets`. |
+| `productCards(filter?: CardFilter): CardPage` | `{ cards, total, facets }`: the cards of active products, how many match, and the filters to offer. A `ProductCard` has `id`, `handle`, `title`, `vendor`, `priceFromCents`, `priceToCents`, `compareAtFromCents`, `photos: CardPhoto[]` and `swatches`. |
 | `relatedCards(productId, limit = 4): ProductCard[]` | Other active products of the product's first collection. |
-| `variantsById(variantIds): VariantSummary[]` | Each variant with `productTitle`, `handle`, `variantTitle`, `sku`, `priceCents`, `compareAtCents`, `weightGrams`, `active`, and its photo as `photoId`, `photoVersion`, `photoWidth`, `photoHeight` and `photoAlt`, each null with no photo. |
-| `allVariants(): VariantSummary[]` | Every variant of every product. |
+| `variantsById(variantIds): VariantSummary[]` | Each variant with `variantId`, `productId`, `productTitle`, `handle`, `variantTitle`, `sku`, `priceCents`, `compareAtCents`, `weightGrams`, `active`, and its photo as `photoId`, `photoVersion`, `photoWidth`, `photoHeight` and `photoAlt`, each null with no photo. It returns variants of products in any status, so a cart checks `active`, and it leaves out an id that is no variant. |
+| `allVariants(): VariantSummary[]` | Every variant of every product, in any status. |
 | `findVariantIds(query: string, limit = 200): string[]` | The ids of the variants whose product title, SKU or option values hold every word of the query, for products in any status. At most `limit` ids, and never more than 1000. An empty query finds none. |
 | `filterFromQuery(query): CardFilter`, `filterToQuery(filter): string` | Read a filter from a page's query string and write it back. |
 | `imageSize(type, data)`, `sniffPhotoType(data)` | The size and kind of a picture file, read from its header. |
+
+Each field of an input is optional unless the table says it is required.
+A field left out of a change keeps its value.
+
+| Input | Fields |
+|---|---|
+| `ProductInput` | `id`, `title`, `handle` (made from the title of a new product), `description`, `vendor`, `productType`, `status: ProductStatus`, `priceCents`, `compareAtCents`, `weightGrams` and `sku` (of a new product's one variant), `at: Date` (when the product was added and, for an active product, published, for a seed that writes past products) |
+| `ProductFilter` | `status: ProductStatus`, `query`, `limit`, `offset` |
+| `OptionInput` | Required `name: string` and `values: { value: string; swatch?: string \| null }[]`. A swatch is a color such as `#5f7a52`. |
+| `VariantInput` | Required `id`. `sku`, `priceCents`, `compareAtCents`, `weightGrams`. |
+| `SpecInput` | Required `name: string` and `value: string`. |
+| `CollectionInput` | `id`, `handle` (made from the title of a new collection), `title`, `description`, `position` |
+| `PhotoInput` | Required `productId`, `contentType: string` and `data: Uint8Array`. `variantId`, `optionValueId`, `alt`, `width`, `height`. |
+| `CardFilter` | `collectionHandle`, `query`, `optionValues: Record<string, string[]>` (the chosen values of each option name), `minPriceCents`, `maxPriceCents`, `sort: CardSort`, `limit`, `offset`, `productIds` |
+
+A `Product`, a `Variant`, a `Collection` and a `Photo` have `id` and the
+columns of their table under Tables, a `Product` without `search` and with
+`createdAt`. A `Variant` also has `title`, its option values such as
+"5.5 qt / Moss", and `optionValueIds`. A `Collection` also has
+`productCount`. A `Photo` also has `byteSize`, `hash` and `version`, and the
+app's `photo` link takes its `id` and `version`. A `Spec` has `id`, `name`,
+`value` and `position`.
 
 `setOptions` matches options and values by name. Removing a value deletes
 the variants that have it. Adding an option gives every existing variant the
@@ -293,17 +244,35 @@ is left out.
 functions `formatMoney`, `priceRange`, `slugify`, `versionOf` and
 `statusName`, and the link types `PhotoLink` and `CardLinks`.
 
-## Photos
+## Hooks
 
-`@elements/store-catalog/router` exports `router`, which has one relative
-route, `GET /:id`. The app mounts it at the path it wants and writes the
-same path in the `photo` link it gives each page. The route sends the stored
-bytes with `Cache-Control: public, max-age=31536000, immutable` and an
-`ETag` made from the hash, and answers `304` to a matching `If-None-Match`.
-`version` in the link is the first 12 characters of the hash of the photo's
-bytes, so a changed photo has a new address. An SVG is sent with a
-`Content-Security-Policy` that stops a script in the file from running. The
-package resizes no image.
+Each hook may return a promise, and the package waits for it.
+
+| Hook | Type | Meaning |
+|---|---|---|
+| `authorize` | `(action: StoreCatalogAction) => boolean \| Promise<boolean>` | Returns `true` to allow the action. No hook and any other return value refuse with `ForbiddenError`. An `AuthError` the hook throws is thrown on unchanged. |
+| `availability` | `(variantIds: string[]) => Record<string, number> \| Promise<Record<string, number>>` | How many of each variant can be bought now, by variant id. A variant the answer leaves out is in stock. The product page shows a variant with 0 as sold out and turns its add button off. The package refuses no order: the code that takes the order checks the stock. |
+
+## Events
+
+The add button of `<Product>` dispatches a bubbling `CustomEvent` named
+`store-catalog:add`, the constant `ADD_EVENT` of
+`@elements/store-catalog/models`. An app listens on an element around the
+template with `onstore-catalog:add={...}`. The event's `detail` is an
+`AddDetail`:
+
+```ts
+interface AddDetail {
+  variantId: string;
+  quantity: number;
+  waitUntil(promise: Promise<unknown>): void;
+}
+```
+
+A listener that adds the variant to a cart passes its promise to
+`waitUntil`. The button reads "Adding" until every promise passed has
+settled, and then the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to
+your bag." or the message of the error a promise rejected with.
 
 ## Pages
 
@@ -340,35 +309,14 @@ shows the collection's `handle` with no link.
 `PhotoLink` is `(id: string, version: string) => string`. A filter, a sort,
 a search and the number of a page are a query string on the page's own
 address. `min` and `max` are prices in units of the currency, such as
-`min=20` or `max=148.50`. An app that routes the collections page under the products
-page's path, such as `/b/products/collections`, routes it before
+`min=20` or `max=148.50`. An app that routes the collections page under the
+products page's path, such as `/b/products/collections`, routes it before
 `/b/products/:id`.
 
 The product page writes the picked variant's id to the address
 (`?variant=`) and starts on the variant the address names. In the product
 editor each section has its own save, and a save of one section keeps what
 is typed in the others.
-
-## Events
-
-The add button of `<Product>` dispatches a bubbling `CustomEvent` named
-`store-catalog:add`, the constant `ADD_EVENT` of
-`@elements/store-catalog/models`. An app listens on an element around the
-template with `onstore-catalog:add={...}`. The event's `detail` is an
-`AddDetail`:
-
-```ts
-interface AddDetail {
-  variantId: string;
-  quantity: number;
-  waitUntil(promise: Promise<unknown>): void;
-}
-```
-
-A listener that adds the variant to a cart passes its promise to
-`waitUntil`. The button reads "Adding" until every promise passed has
-settled, and then the page writes "Added 2 of Enamel Pot, 5.5 qt / Moss to
-your bag." or the message of the error a promise rejected with.
 
 ## Templates
 
@@ -384,8 +332,81 @@ Imported from `@elements/store-catalog/templates/<name>`.
 | `specs-table` | `<SpecsTable>` | `specs: Spec[]`, `label = "Specifications"` |
 | `card-browser` | `<CardBrowser>` | `filter: CardFilter`, `page: CardPage`, `links: CardLinks`, `currency = "USD"`, `pageSize = 24` |
 
-`CardLinks` is `{ product: (handle: string) => string; photo: PhotoLink }`.
-`<CardBrowser>` is the grid with the filter panel and the sort select that
-the collection and search pages use. A change of filter calls the `@rpc`
-function `shopCards` and writes the filter to the query string of the page's
-address.
+`CardLinks` is `{ product: (handle: string) => string; photo: PhotoLink }`,
+and a `CardPhoto` is `{ id, width, height, alt, version }`. `<CardBrowser>`
+is the grid with the filter panel and the sort select that the collection
+and search pages use. A change of filter calls the `@rpc` function
+`shopCards` and writes the filter to the query string of the page's address.
+
+## Configuration
+
+`configure(opts?: StoreCatalogOptions, hooks?: StoreCatalogHooks): void`. An
+app that sets an option adds a `storeCatalog` section to its `config.jsoc`
+and passes `config.storeCatalog` as `opts`.
+
+| Option | Type | Default | Meaning |
+|---|---|---|---|
+| `currency` | `string` | `"USD"` | The currency every price is written in. The package converts no price. |
+| `lowStockAt` | `number` | `5` | A variant with this many or fewer left is shown as low in stock. |
+
+## Photos
+
+`@elements/store-catalog/router` exports `router`, which has one relative
+route, `GET /:id`. The app mounts it at the path it wants and writes the
+same path in the `photo` link it gives each page. The route sends the stored
+bytes with `Cache-Control: public, max-age=31536000, immutable` and an
+`ETag` made from the hash, and answers `304` to a matching `If-None-Match`.
+`version` in the link is the first 12 characters of the hash of the photo's
+bytes, so a changed photo has a new address. An SVG is sent with a
+`Content-Security-Policy` that stops a script in the file from running.
+
+## Permissions
+
+| `StoreCatalogAction` | Guards |
+|---|---|
+| `Shop` | The `collection`, `product` and `search` pages, the photo route and the `@rpc` function `shopCards`. |
+| `Read` | The `products` page. |
+| `ManageProducts` | The `product-editor` page and the `@rpc` functions `editProduct`, `editOptions`, `editVariants`, `editSpecs`, `uploadPhotos`, `orderPhotos`, `editPhoto`, `deletePhoto`. |
+| `ManageCollections` | The `collections` page and the `@rpc` functions `editCollection` and `deleteCollection`. |
+
+The functions under Exports call no hook. An app or a seed program calls
+them directly.
+
+## Tables
+
+Schema `storeCatalog`, one migration. Money is an integer count of cents in
+`bigint`.
+
+| Table | Columns |
+|---|---|
+| `products` | `title`, `handle` (unique), `description`, `vendor`, `productType`, `status`, `publishedAt`, `search` |
+| `options` | `productId`, `name`, `position` (0 to 2, unique in a product, so a product has at most three) |
+| `optionValues` | `optionId`, `value`, `swatch` (a color such as `#5f7a52`, or null), `position` |
+| `variants` | `productId`, `sku` (unique), `priceCents`, `compareAtCents` (null, or above the price), `weightGrams`, `position` |
+| `variantOptionValues` | `variantId`, `optionValueId` |
+| `specs` | `productId`, `name`, `value`, `position` |
+| `collections` | `handle` (unique), `title`, `description`, `position` |
+| `collectionProducts` | `collectionId`, `productId`, `position` |
+| `photos` | `productId`, `variantId` (null), `optionValueId` (null), `contentType`, `width`, `height`, `alt`, `position` |
+| `photoData` | `photoId`, `data`, and `byteSize` and `hash` (SHA-256), which Postgres computes from `data` |
+
+The database enforces these rules:
+
+- A trigger on `variantOptionValues` refuses an option value of another
+  product, and a second value of the same option for one variant.
+- A trigger on `photos` refuses a variant or an option value of another
+  product.
+- An active product has a `publishedAt`.
+- Triggers rebuild `products.search`, a `tsvector` with a GIN index, from
+  the product's title, description, vendor and type, the SKU of each of its
+  variants and each of its specs.
+
+## Enums
+
+| Postgres type | TypeScript enum | Values |
+|---|---|---|
+| `storeCatalog.productStatus` | `ProductStatus` | `draft`, `active`, `archived` |
+| `storeCatalog.photoType` | `PhotoType` | `image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`, `image/gif` |
+
+`CardSort` (`featured`, `newest`, `priceAsc`, `priceDesc`) and `ValueStock`
+(`inStock`, `low`, `soldOut`) are TypeScript enums with no column.
