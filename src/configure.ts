@@ -1,4 +1,4 @@
-import { ForbiddenError } from "@elements/app";
+import { ForbiddenError, session } from "@elements/app";
 import { StoreCatalogAction } from "./models";
 
 /**
@@ -41,6 +41,17 @@ const DEFAULTS: Required<StoreCatalogOptions> = {
   lowStockAt: 5,
 };
 
+/*
+ * The actions a person who is not signed in may be allowed by the app's
+ * hook. Shop is the one: a store's collection, product and search pages,
+ * their cards and the photos of active products are for a visitor who has
+ * no account. The hook is still asked, so an app that sells only to
+ * signed-in people refuses Shop there. Read, ManageProducts and
+ * ManageCollections are the merchant's, and the package refuses them with
+ * nobody signed in before the hook is asked.
+ */
+const PUBLIC_ACTIONS: StoreCatalogAction[] = [StoreCatalogAction.Shop];
+
 let options: Required<StoreCatalogOptions> = DEFAULTS;
 
 let hooks: StoreCatalogHooks = {};
@@ -63,7 +74,8 @@ export function storeCatalogOptions(): Required<StoreCatalogOptions> {
 
 /**
  * Throws unless the app's `authorize` hook returns `true` for the action.
- * No hook, and any other answer, refuses. A caller writes
+ * No hook, and any other answer, refuses. With nobody signed in, every
+ * action but Shop is refused and the hook is not asked. A caller writes
  * `authorize(StoreCatalogAction.Read)`, and the build calls authorizeAsync
  * and awaits it, so a hook that reads the user's roles from the database
  * refuses before anything is loaded or written.
@@ -77,6 +89,11 @@ export function authorize(action: StoreCatalogAction): void {
 
 /** @server */
 export async function authorizeAsync(action: StoreCatalogAction): Promise<void> {
+  // Nobody is signed in: the package refuses, and the hook is not asked.
+  if (!PUBLIC_ACTIONS.includes(action) && !session.isLoggedIn()) {
+    throw new ForbiddenError();
+  }
+
   if (!hooks.authorize) {
     throw new ForbiddenError(
       "@elements/store-catalog: pass an authorize function to storeCatalog.configure() to allow access.",

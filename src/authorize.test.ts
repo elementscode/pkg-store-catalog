@@ -1,4 +1,5 @@
-import { AuthError, ForbiddenError, Request, Response, test, assert, equal, throws } from "@elements/app";
+import { AuthError, ForbiddenError, Request, Response, session, test, assert, equal, throws } from "@elements/app";
+import * as rpcs from "./rpc";
 import { listCollections } from "./collections";
 import { configure } from "./configure";
 import { ProductStatus, StoreCatalogAction } from "./models";
@@ -87,6 +88,8 @@ const ALLOWED: Record<StoreCatalogAction, () => unknown> = {
 /* Configures the catalog with a hook that refuses one action and allows
    the other three. */
 function refuse(refused: StoreCatalogAction): void {
+  session.login(crypto.randomUUID());
+
   configure({}, {
     authorize: (action) => {
       if (action === refused) {
@@ -186,6 +189,8 @@ test("authorize", () => {
   test("an async hook that returns true is allowed", async () => {
     let asked = 0;
 
+    session.login(crypto.randomUUID());
+
     configure({}, {
       authorize: async () => {
         await Promise.resolve();
@@ -247,6 +252,7 @@ test("authorize", () => {
   });
 
   test("a missing hook is refused with how to pass one, and a hook's refusal with no message", () => {
+    session.login(crypto.randomUUID());
     configure();
 
     const missing = throws(() => productsLoad(REQUEST, RESPONSE));
@@ -261,14 +267,73 @@ test("authorize", () => {
     assert(!refused.message.includes("storeCatalog.configure"), refused.message);
   });
 
-  test("a hook's AuthError passes through, so a signed-out person is sent to sign in", () => {
+  test("a hook's AuthError passes through unchanged, for a shopper who is signed out and for a user", () => {
     configure({}, {
       authorize: () => {
         throw new AuthError();
       },
     });
 
+    assert(throws(() => shopCards({})) instanceof AuthError);
+
+    session.login(crypto.randomUUID());
+
     assert(throws(() => productsLoad(REQUEST, RESPONSE)) instanceof AuthError);
     assert(!(throws(() => productsLoad(REQUEST, RESPONSE)) instanceof ForbiddenError));
+  });
+
+  test("with nobody signed in and a hook that allows everyone, only the Shop functions answer, and nothing is written", async () => {
+    allowAll();
+
+    const before = rowCount();
+    const asked: StoreCatalogAction[] = [];
+
+    session.logout();
+
+    configure({}, {
+      authorize: (action) => {
+        asked.push(action);
+
+        return true;
+      },
+    });
+
+    const named = ACTIONS.flatMap((action) => Object.keys(GUARDED[action]));
+
+    // Every @rpc function of the package is in the table, so a new one
+    // cannot be left out of this test.
+    for (const name of Object.keys(rpcs)) {
+      assert(named.includes(name), `${name} is an rpc this test does not call`);
+    }
+
+    for (const action of ACTIONS) {
+      if (action === StoreCatalogAction.Shop) {
+        continue;
+      }
+
+      for (const [name, call] of Object.entries(GUARDED[action])) {
+        let error: unknown = null;
+
+        try {
+          await call();
+        } catch (thrown) {
+          error = thrown;
+        }
+
+        assert(error instanceof ForbiddenError, `${name} threw ${error}`);
+        equal((error as Error).message, "");
+      }
+    }
+
+    // The hook was asked about no action of the merchant's.
+    equal(asked, []);
+
+    // A shopper with no account still gets the store's cards.
+    equal(shopCards({ productIds: [] }).cards, []);
+    equal(asked, [StoreCatalogAction.Shop]);
+
+    allowAll();
+
+    equal(rowCount(), before);
   });
 });

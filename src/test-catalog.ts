@@ -1,3 +1,4 @@
+import { session } from "@elements/app";
 import { configure } from "./configure";
 import { OptionInput, PhotoType, Product, ProductStatus, Variant } from "./models";
 import { addPhoto } from "./photos";
@@ -7,12 +8,14 @@ import { saveProduct, setOptions } from "./products";
 export const NO_ID = "00000000-0000-4000-8000-000000000000";
 
 /**
- * Configures the catalog with an authorize hook that allows every call. A
- * test runs in a transaction that rolls back, so each test calls this first.
+ * Signs a user in to the test's session and configures the catalog with an
+ * authorize hook that allows every call. A test runs in a transaction that
+ * rolls back, so each test calls this first.
  *
  * @server
  */
 export function allowAll(): void {
+  session.login(crypto.randomUUID());
   configure({}, { authorize: () => true });
 }
 
