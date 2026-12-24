@@ -168,8 +168,8 @@ call `variantsById(variantIds)` for the title, price and photo of a cart
 line or an inventory row, `findVariantIds(query)` for the inventory page's
 search, and `allVariants()` for every variant.
 
-The store scaffold shows this package in a full app:
-`apps/store/setup/packages.ts` and `apps/store/app/pages/b/products`.
+`elements scaffold show store` describes the store scaffold, which uses this
+package in `setup/packages.ts` and `app/pages/b/products`.
 
 ## Exports
 
