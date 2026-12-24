@@ -1,6 +1,6 @@
 {
   name: "@elements/store-catalog",
-  description: "A product catalog for a store: products with options, variants, photos and collections, the collection, product and search pages, and the merchant's product editor.",
+  description: "The product catalog of an online store or e-commerce shop: products with options, variants, photos and collections, the collection, product and search pages, and the merchant's product editor.",
   version: "0.1.0",
 
   package: {
