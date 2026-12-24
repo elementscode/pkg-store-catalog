@@ -1,6 +1,5 @@
 import "./style.css";
-import { flush } from "@elements/app";
-import { focusElement, focusFirst, tabbables } from "@elements/ui/behaviors";
+import { focusFirst, tabbables } from "@elements/ui/behaviors";
 import { Button } from "@elements/ui/button";
 import { Empty } from "@elements/ui/empty";
 import { Input } from "@elements/ui/input";
@@ -113,20 +112,10 @@ function refresh(filter: CardFilter, view: BrowserView, pageSize: number): void 
   }
 }
 
-/* "Show more" is removed once every card is shown. When the press that
-   loaded the last cards removed it, focus goes to the first card it added. */
-function focusAdded(results: Element | null, button: HTMLElement, shown: number): void {
-  if (button.isConnected || !results) {
-    return;
-  }
-
-  const added = results.querySelectorAll<HTMLElement>(".store-catalog-grid > li")[shown];
-
-  focusElement(added?.querySelector<HTMLElement>("a"));
-}
-
-function onMore(filter: CardFilter, view: BrowserView, pageSize: number, button: HTMLElement): void {
-  const results = button.closest(".store-catalog-browser-results");
+/* "Show more" stays where it is once every card is shown, and can no
+   longer be pressed, so the press that loaded the last cards removes
+   nothing and the focus stays on the button. */
+function onMore(filter: CardFilter, view: BrowserView, pageSize: number): void {
   const shown = view.cards.length;
 
   view.loadingMore = true;
@@ -142,8 +131,6 @@ function onMore(filter: CardFilter, view: BrowserView, pageSize: number, button:
   }
 
   view.loadingMore = false;
-  flush();
-  focusAdded(results, button, shown);
 }
 
 function isOn(view: BrowserView, name: string, value: string): boolean {
@@ -339,9 +326,11 @@ function valueLabel(view: BrowserView, name: string, value: FacetValue): string 
       <p class="store-catalog-browser-error" role="alert">{view.error}</p>
       <div class="store-catalog-browser-more">
         <Button
-          e:if={view.cards.length < view.total}
+          e:if={view.total > pageSize}
+          disabled={view.cards.length >= view.total}
+          focusableWhenDisabled
           loading={view.loadingMore}
-          onclick={(event: Event) => onMore(filter, view, pageSize, event.currentTarget as HTMLElement)}
+          onclick={() => onMore(filter, view, pageSize)}
         >
           Show more
         </Button>

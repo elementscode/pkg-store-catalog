@@ -41,7 +41,7 @@ export default function load(req: Request, res: Response): ProductEditorData {
   const detail = id === "new" ? null : productDetail(id);
 
   return {
-    title: detail ? detail.product.title : "Add a product",
+    title: detail ? detail.product.title : "Add a Product",
     currency: options.currency,
     detail,
   };

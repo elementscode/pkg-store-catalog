@@ -326,7 +326,7 @@ function isActive(editor: Editor): boolean {
 
 function heading(editor: Editor): string {
   if (isNew(editor)) {
-    return "Add a product";
+    return "Add a Product";
   }
 
   return editor.title;
@@ -881,7 +881,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
               </AlertAction>
             </Alert>
 
-            <Button slot="footer" type="submit" variant="primary" loading={editor.optionsNote.saving}>
+            <Button slot="footer" type="submit" loading={editor.optionsNote.saving}>
               Save options
             </Button>
             <p slot="footer" class={noteClass(editor.optionsNote)} role="status">
@@ -958,7 +958,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
               </table>
             </Table>
 
-            <Button slot="footer" type="submit" variant="primary" loading={editor.variantsNote.saving}>
+            <Button slot="footer" type="submit" loading={editor.variantsNote.saving}>
               Save variants
             </Button>
             <p slot="footer" class={noteClass(editor.variantsNote)} role="status">
@@ -1030,7 +1030,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
               </Button>
             </div>
 
-            <Button slot="footer" type="submit" variant="primary" loading={editor.specsNote.saving}>
+            <Button slot="footer" type="submit" loading={editor.specsNote.saving}>
               Save specs
             </Button>
             <p slot="footer" class={noteClass(editor.specsNote)} role="status">
@@ -1058,7 +1058,7 @@ function onRemovePhoto(event: MouseEvent, editor: Editor): void {
             />
 
             <div class="store-catalog-product-editor-foot">
-              <Button type="submit" variant="primary" loading={editor.photosNote.saving}>
+              <Button type="submit" loading={editor.photosNote.saving}>
                 Upload
               </Button>
               <p class={noteClass(editor.photosNote)} role="status">{editor.photosNote.text}</p>

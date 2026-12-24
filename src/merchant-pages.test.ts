@@ -177,8 +177,8 @@ test("merchant pages", () => {
     const page = new ProductEditor({ data, links: MERCHANT_LINKS }).toHtml();
 
     equal(data.detail, null);
-    equal(data.title, "Add a product");
-    assert(page.includes(">Add a product</h1>"), "the page has its heading");
+    equal(data.title, "Add a Product");
+    assert(page.includes(">Add a Product</h1>"), "the page has its heading");
     assert(page.includes("Details"), "the details are missing");
     assert(page.includes("Add product"), "the save button is missing");
     assert(!page.includes("Save options"), "a new product has options");
