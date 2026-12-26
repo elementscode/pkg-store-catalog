@@ -1,3 +1,5 @@
+![A collection page of a cookware store: product photos with their names, prices and colors, and filters by color, glaze and material.](.github/store-catalog.png)
+
 # @elements/store-catalog
 
 The products a store sells: products with options, variants, specs, photos
@@ -5,7 +7,13 @@ and collections, a search over them, the store's product, collection and
 search pages, the merchant's pages that edit them, and a route that serves
 the photos.
 
-Its page: https://elements.dev/packages/@elements/store-catalog
+Install [Elements](https://elements.dev), then add this package to your app:
+
+```bash Terminal
+elements install @elements/store-catalog
+```
+
+Or tell your agent to add `@elements/store-catalog` to your app.
 
 ## Integration
 
